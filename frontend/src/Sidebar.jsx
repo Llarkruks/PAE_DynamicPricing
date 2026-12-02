@@ -6,27 +6,32 @@ const navigation = [
     path: "/",
     icon: "dashboard",
     label: "Inicio",
+    group: "Operación",
     end: true
   },
   {
     path: "/multisport",
     icon: "tune",
-    label: "Simulador multideporte"
+    label: "Optimizar precios",
+    group: "Operación"
   },
   {
     path: "/history",
     icon: "history",
-    label: "Historial de eventos"
+    label: "Mis eventos",
+    group: "Seguimiento"
   },
   {
     path: "/validation",
     icon: "monitoring",
-    label: "Comparador"
+    label: "Comparar estrategias",
+    group: "Seguimiento"
   },
   {
     path: "/simulator",
     icon: "sports_soccer",
-    label: "Simulador original"
+    label: "Simulador original",
+    group: "Herramientas avanzadas"
   }
 ];
 
@@ -48,26 +53,25 @@ export default function Sidebar({ user, onLogout }) {
         </div>
       </div>
 
-      <div className="nav-caption">
-        PLATAFORMA
-      </div>
-
       <nav aria-label="Navegación principal">
-        {navigation.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            end={item.end}
-            className={({ isActive }) =>
-              `nav-entry ${isActive ? "active" : ""}`
-            }
-          >
-            <span className="material-symbols-outlined">
-              {item.icon}
-            </span>
-
-            {item.label}
-          </NavLink>
+        {navigation.map((item, index) => (
+          <div className="nav-group" key={item.path}>
+            {index === 0 || item.group !== navigation[index - 1].group
+              ? <div className="nav-caption">{item.group}</div>
+              : null}
+            <NavLink
+              to={item.path}
+              end={item.end}
+              className={({ isActive }) =>
+                `nav-entry ${isActive ? "active" : ""}`
+              }
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                {item.icon}
+              </span>
+              {item.label}
+            </NavLink>
+          </div>
         ))}
       </nav>
 

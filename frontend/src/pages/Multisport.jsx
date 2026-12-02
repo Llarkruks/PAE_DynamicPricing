@@ -1,7 +1,8 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { API, authHeaders } from "../auth";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import {
   CartesianGrid,
@@ -23,16 +24,78 @@ const SPORTS = [
   ["running", "Running", "directions_run"]
 ];
 
-const euro = value =>
-  new Intl.NumberFormat("es-ES", {
-    style: "currency",
-    currency: "EUR"
-  }).format(value ?? 0);
+const euro = value => value == null || value === "" || !Number.isFinite(Number(value))
+  ? "—"
+  : new Intl.NumberFormat("es-ES", {
+      style: "currency",
+      currency: "EUR"
+    }).format(Number(value));
 
-const fmt = (value, decimals = 1) =>
-  new Intl.NumberFormat("es-ES", {
-    maximumFractionDigits: decimals
-  }).format(value ?? 0);
+const fmt = (value, decimals = 1) => value == null || value === "" || !Number.isFinite(Number(value))
+  ? "—"
+  : new Intl.NumberFormat("es-ES", {
+      maximumFractionDigits: decimals
+    }).format(Number(value));
+
+function sportContextSummary(sport, custom) {
+  const present = value => value !== undefined && value !== null && value !== "";
+  const yesNo = value => String(value) === "1" ? "Sí" : "No";
+  const percent = value => `${fmt(Number(value) * 100)} %`;
+  const fields = {
+    football: [
+      ["Rivalidad", custom.derby_rivalry_index, value => ({
+        "0.2": "Baja",
+        "0.5": "Media",
+        "0.85": "Derbi / alta"
+      }[String(value)] || fmt(value))],
+      ["Posición del equipo local", custom.league_position_home, value => fmt(value, 0)],
+      ["Posición del visitante", custom.league_position_away, value => fmt(value, 0)],
+      ["Forma reciente", custom.recent_form_home_away, percent],
+      ["Importancia clasificatoria", custom.league_stakes, percent],
+      ["Jugadores destacados disponibles", custom.star_players_available, yesNo]
+    ],
+    basketball: [
+      ["Porcentaje de victorias", custom.team_win_percentage, percent],
+      ["Diferencia en la clasificación", custom.standings_difference, value => fmt(value, 0)],
+      ["Fase de playoffs", custom.playoff_phase, value => ({
+        regular: "Temporada regular",
+        play_in: "Play-in",
+        quarterfinal: "Cuartos",
+        semifinal: "Semifinal",
+        final: "Final"
+      }[value] || value)],
+      ["Partido consecutivo", custom.back_to_back_game, yesNo],
+      ["Rivalidad", custom.rivalry_index, percent]
+    ],
+    tennis: [
+      ["Ranking del jugador principal", custom.player_ranking, value => fmt(value, 0)],
+      ["Ronda del torneo", custom.tournament_round, value => ({
+        R32: "Ronda de 32",
+        R16: "Octavos",
+        QF: "Cuartos",
+        SF: "Semifinal",
+        F: "Final"
+      }[value] || value)],
+      ["Jugadores confirmados", custom.players_confirmed, yesNo],
+      ["Modalidad", custom.singles_doubles, value => ({
+        singles: "Individual",
+        doubles: "Dobles"
+      }[value] || value)],
+      ["Categoría del torneo", custom.tournament_category, value => String(value).replace(/_/g, " ")],
+      ["Horario de la sesión", custom.session_schedule, value => value === "day" ? "Día" : value === "evening" ? "Tarde/noche" : value]
+    ],
+    running: [
+      ["Distancia", custom.race_distance_km, value => `${fmt(value)} km`],
+      ["Desnivel positivo", custom.elevation_gain_m, value => `${fmt(value, 0)} m`],
+      ["Dificultad del recorrido", custom.route_difficulty, percent],
+      ["Servicios incluidos", custom.participant_services, yesNo]
+    ]
+  };
+
+  return (fields[sport] || [])
+    .filter(([, value]) => present(value))
+    .map(([label, value, format]) => ({ label, value: format(value) }));
+}
 
 const categoryName = value => ({
   general: "Entrada general",
@@ -109,6 +172,9 @@ function Card({ title, value, detail }) {
 }
 
 export default function Multisport() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const formRef = useRef(null);
   const [sport, setSport] = useState("");
   const [days, setDays] = useState("");
   const [model, setModel] = useState("rate");
@@ -122,6 +188,7 @@ export default function Multisport() {
   const [pdeError, setPdeError] = useState("");
 
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   const [customCategories, setCustomCategories] = useState([]);
@@ -135,22 +202,9 @@ export default function Multisport() {
   const [savedEvents, setSavedEvents] = useState([]);
   const [configLoading, setConfigLoading] = useState(true);
 
-  useEffect(() => {
-    setPdeResult(null);
-    setPdeError("");
-  }, [sport, days, model, custom, customCategory, eventName]);
-
   const currentSavedEvent = savedEvents.find(
     event => event.id === selectedEventId
   );
-
-  useEffect(() => {
-    axios.get(`${API}/api/v7/events`, { headers: authHeaders() })
-      .then(response => setSavedEvents(response.data))
-      .catch(() =>
-        setError("No se pudieron cargar tus eventos guardados.")
-      );
-  }, []);
 
   function resetEventForm() {
     setEventName("");
@@ -168,25 +222,47 @@ export default function Multisport() {
     setSavedFeedback(false);
   }
 
-  function loadSavedEvent(event) {
+  const loadSavedEvent = useCallback(event => {
     setSelectedEventId(event.id);
     setEventMode("existing");
     setEventName(event.eventName);
     setSport(event.sport);
-    setCustomCategory("");
-    setDays("");
-    setModel("rate");
-    setCustom(emptyCustom());
+    setCustomCategory(event.ticketCategory || "");
+    setDays(event.days ?? "");
+    setModel(event.model || "rate");
+    setCustom({ ...emptyCustom(), ...(event.custom || {}) });
     setResult(null);
     setPdeResult(null);
     setPdeError("");
     setSetupStep(1);
     setError("");
     setSavedFeedback(false);
-  }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const requestedEventId = new URLSearchParams(location.search).get("eventId");
+
+    axios.get(`${API}/api/v7/events`, { headers: authHeaders() })
+      .then(response => {
+        if (!active) return;
+        const events = Array.isArray(response.data) ? response.data : [];
+        setSavedEvents(events);
+        const requestedEvent = events.find(event => event.id === requestedEventId);
+        if (requestedEvent) loadSavedEvent(requestedEvent);
+      })
+      .catch(() => {
+        if (active) setError("No se pudieron cargar tus eventos guardados.");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [location.search, loadSavedEvent]);
 
   async function saveEvent() {
-    if (!result || !eventName.trim()) return;
+    if (!result || !eventName.trim() || saving) return;
+    setSaving(true);
 
     const now = new Date().toISOString();
 
@@ -258,10 +334,19 @@ export default function Multisport() {
       setSavedFeedback(true);
     } catch {
       setError("No se pudo guardar el evento.");
+    } finally {
+      setSaving(false);
     }
   }
 
   function continueToSpecificData() {
+    const invalidField = formRef.current?.querySelector(":invalid");
+    if (invalidField) {
+      invalidField.reportValidity();
+      setError("Completa o corrige el campo señalado para continuar.");
+      return;
+    }
+
     const capacity = Number(custom.category_capacity);
     const remaining = Number(custom.remaining_capacity);
     const referencePrice = Number(custom.reference_price);
@@ -284,8 +369,8 @@ export default function Multisport() {
       return;
     }
 
-    if (!days) {
-      setError("Indica cuántos días faltan para el evento.");
+    if (!Number.isInteger(Number(days)) || Number(days) < 1 || Number(days) > 30) {
+      setError("Indica entre 1 y 30 días hasta el evento.");
       return;
     }
 
@@ -309,16 +394,17 @@ export default function Multisport() {
       !Number.isFinite(referencePrice) ||
       referencePrice <= 0
     ) {
-      setError("Indica un precio de referencia válido.");
+      setError("Indica un precio de referencia del evento válido.");
       return;
     }
 
     if (
       custom.current_price === "" ||
       !Number.isFinite(currentPrice) ||
-      currentPrice <= 0
+      currentPrice <= 0 ||
+      currentPrice > 10000
     ) {
-      setError("Indica un precio actual válido.");
+      setError("Indica un precio registrado válido entre 0,01 € y 10.000 €.");
       return;
     }
 
@@ -342,6 +428,17 @@ export default function Multisport() {
     setSetupStep(2);
   }
 
+  function continueToReview() {
+    const invalidField = formRef.current?.querySelector(":invalid");
+    if (invalidField) {
+      invalidField.reportValidity();
+      return;
+    }
+
+    setError("");
+    setSetupStep(3);
+  }
+
   const updateCustom = (key, value) => {
     setCustom(previous => ({
       ...previous,
@@ -352,6 +449,7 @@ export default function Multisport() {
     setPdeResult(null);
     setPdeError("");
     setSavedFeedback(false);
+    setError("");
   };
 
   useEffect(() => {
@@ -445,6 +543,7 @@ export default function Multisport() {
 
   async function calculate(e) {
     e.preventDefault();
+    if (loading) return;
 
     const capacity = Number(custom.category_capacity);
     const remaining = Number(custom.remaining_capacity);
@@ -489,7 +588,7 @@ export default function Multisport() {
     }
 
     if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
-      setError("Indica un precio actual válido.");
+      setError("Indica un precio registrado válido.");
       return;
     }
 
@@ -502,7 +601,7 @@ export default function Multisport() {
       referencePrice > 10000
     ) {
       setError(
-        "Introduce un precio de referencia válido " +
+        "Introduce un precio de referencia del evento válido " +
         "entre 0,01 € y 10.000 €."
       );
       return;
@@ -600,50 +699,163 @@ export default function Multisport() {
     ? optimal.revenue - reference.revenue
     : 0;
 
-  const priceChange = ok
-    ? (optimal.price / reference.price - 1) * 100
-    : 0;
-
-  const direction = ok
-    ? priceChange < -0.01
-      ? "reducir"
-      : priceChange > 0.01
-        ? "aumentar"
-        : "mantener"
-    : "";
+  const currentPrice = Number(custom.current_price);
+  const executiveUsesPde = pdeResult?.status === "ok";
+  const executivePrice = executiveUsesPde
+    ? pdeResult.recommendation.price
+    : optimal?.price;
+  const executivePriceDifference = Number.isFinite(Number(executivePrice))
+    && Number.isFinite(currentPrice)
+    ? Number(executivePrice) - currentPrice
+    : null;
+  const executivePriceChange = executivePriceDifference != null && currentPrice > 0
+    ? (executivePriceDifference / currentPrice) * 100
+    : null;
+  const executiveAction = executivePriceDifference == null
+    ? "No disponible"
+    : executivePriceDifference > 0.01
+      ? "Subir"
+      : executivePriceDifference < -0.01
+        ? "Bajar"
+        : "Mantener";
+  const executiveRevenue = executiveUsesPde
+    ? pdeResult.recommendation.expected_total_revenue
+    : optimal?.revenue;
+  const executiveSales = executiveUsesPde
+    ? pdeResult.recommendation.expected_sales_next_day
+    : optimal?.sales;
+  const bestPdeCandidate = Array.isArray(pdeResult?.price_value_curve)
+    ? pdeResult.price_value_curve.reduce((best, candidate) =>
+        !best || Number(candidate.expected_total_revenue) > Number(best.expected_total_revenue)
+          ? candidate
+          : best,
+      null)
+    : null;
+  const pdeCandidates = Array.isArray(pdeResult?.price_value_curve)
+    ? [...pdeResult.price_value_curve].sort(
+        (a, b) => Number(a.price) - Number(b.price)
+      )
+    : [];
+  const candidatePrices = pdeCandidates
+    .map(candidate => Number(candidate.price))
+    .filter(Number.isFinite);
+  const currentPriceEvaluated = candidatePrices.some(
+    price => Math.abs(price - currentPrice) < 0.005
+  );
+  const currentPriceOutsideCandidateRange = candidatePrices.length > 0
+    && (currentPrice < Math.min(...candidatePrices) - 0.005
+      || currentPrice > Math.max(...candidatePrices) + 0.005);
+  const currentOccupancy = Number(custom.category_capacity) > 0
+    && Number(custom.remaining_capacity) >= 0
+    && Number(custom.remaining_capacity) <= Number(custom.category_capacity)
+    ? ((Number(custom.category_capacity) - Number(custom.remaining_capacity))
+      / Number(custom.category_capacity)) * 100
+    : null;
+  const capacityValue = Number(custom.category_capacity);
+  const remainingValue = Number(custom.remaining_capacity);
+  const currentPriceValue = Number(custom.current_price);
+  const referencePriceValue = Number(custom.reference_price);
+  const popularityValue = Number(custom.popularity_index);
+  const importanceValue = Number(custom.event_importance);
+  const daysValue = Number(days);
+  const coreDataReady = Boolean(
+    sport
+    && activeCustomCategory
+    && eventName.trim()
+    && Number.isInteger(daysValue)
+    && daysValue >= 1
+    && daysValue <= 30
+    && Number.isInteger(capacityValue)
+    && capacityValue > 0
+    && Number.isInteger(remainingValue)
+    && remainingValue >= 0
+    && remainingValue <= capacityValue
+    && Number.isFinite(currentPriceValue)
+    && currentPriceValue > 0
+    && Number.isFinite(referencePriceValue)
+    && referencePriceValue > 0
+    && referencePriceValue <= 10000
+    && custom.popularity_index != null
+    && custom.popularity_index !== ""
+    && custom.event_importance != null
+    && custom.event_importance !== ""
+    && Number.isFinite(popularityValue)
+    && popularityValue >= 0
+    && popularityValue <= 1
+    && Number.isFinite(importanceValue)
+    && importanceValue >= 0
+    && importanceValue <= 1
+  );
+  const requiredContextFieldCount = {
+    football: 6,
+    basketball: 5,
+    tennis: 6,
+    running: 4
+  }[sport] || 0;
+  const scenarioDataReady = coreDataReady
+    && requiredContextFieldCount > 0
+    && sportContextSummary(sport, custom).length === requiredContextFieldCount;
+  const pdeLimitMessage = daysValue > 15
+    ? "La optimización multiperíodo no estará disponible: admite un horizonte máximo de 15 días. La recomendación inmediata seguirá disponible."
+    : remainingValue > 100000
+      ? "La optimización multiperíodo no estará disponible: el límite real es de 100.000 entradas disponibles."
+      : remainingValue === 0 && scenarioDataReady
+        ? "La optimización multiperíodo no estará disponible sin entradas disponibles."
+        : "";
 
   return (
     <main className="ms-main">
 
+      {!ok && (
       <header className="ms-header">
         <div>
           <div className="ms-eyebrow">
-            STADIUM IQ / SIMULADOR MULTIDEPORTE
+            STADIUM IQ / OPTIMIZAR PRECIOS
           </div>
 
           <h1>
-            Encuentra el <span>precio adecuado</span>
+            Obtén una recomendación <span>de precio</span>
           </h1>
 
           <p>
-            Configura el evento, modifica las entradas
-            disponibles y explora las recomendaciones.
+            Configura o recupera un evento y utiliza sus datos actuales para orientar la decisión de precio.
           </p>
         </div>
       </header>
+      )}
 
-      <div className="ms-layout">
+      <div className={`ms-layout ${result ? "has-result" : "is-configuring"}`}>
 
+        {!result && (
         <aside className="ms-panel ms-form">
           <h2>Configura tu evento</h2>
+          <form ref={formRef} onSubmit={calculate}>
+            <ol className="ms-progress-steps" aria-label="Pasos para configurar el evento">
+              {["Deporte", "Datos comerciales", "Contexto deportivo", "Revisión"].map((label, index) => (
+                <li
+                  key={label}
+                  className={setupStep === index ? "active" : setupStep > index ? "complete" : ""}
+                  aria-current={setupStep === index ? "step" : undefined}
+                >
+                  <span>{index < setupStep ? <Icon name="check" size={16} /> : index + 1}</span>
+                  {label}
+                </li>
+              ))}
+            </ol>
 
-          <form onSubmit={calculate}>
+            {error && (
+              <div className="ms-panel ms-error" role="alert">
+                <Icon name="error_outline" size={18} />
+                <span>{error}</span>
+              </div>
+            )}
 
             <label className="ms-label">Evento</label>
 
             <div className="ms-event-actions">
               <button
                 type="button"
+                disabled={saving}
                 className={
                   eventMode === "new" ? "active" : ""
                 }
@@ -697,7 +909,6 @@ export default function Multisport() {
             {eventMode === "new" && setupStep === 0 && (
               <div className="ms-step ms-sport-picker">
                 <div className="ms-step-heading">
-                  <span className="ms-step-number">01</span>
                   <div>
                     <strong>Elige el deporte</strong>
                     <small>
@@ -737,8 +948,6 @@ export default function Multisport() {
               <div className="ms-step">
 
                 <div className="ms-step-heading">
-                  <span className="ms-step-number">01</span>
-
                   <div>
                     <strong>Datos generales</strong>
                     <small>
@@ -800,6 +1009,7 @@ export default function Multisport() {
                         setResult(null);
                         setPdeResult(null);
                         setPdeError("");
+                        setError("");
                       }}
                       placeholder={
                         "Ej. Final del torneo de mi ciudad"
@@ -890,6 +1100,7 @@ export default function Multisport() {
 
                 <input
                   type="range"
+                  required
                   min={1}
                   max={30}
                   value={days}
@@ -898,6 +1109,7 @@ export default function Multisport() {
                     setResult(null);
                     setPdeResult(null);
                     setPdeError("");
+                    setError("");
                   }}
                 />
 
@@ -914,135 +1126,139 @@ export default function Multisport() {
 
                 <div className="ms-custom-fields">
 
-                  <label className="ms-label">
-                    Aforo de esta categoría
-                  </label>
+                  <div className="ms-field-pair">
+                    <label className="ms-label">
+                      Aforo de esta categoría
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="100000"
+                      required
+                      placeholder="Ej. 1000"
+                      value={custom.category_capacity}
+                      onChange={e =>
+                        updateCustom("category_capacity", e.target.value)
+                      }
+                    />
+                  </div>
 
-                  <input
-                    type="number"
-                    min="1"
-                    max="100000"
-                    required
-                    placeholder="Ej. 1000"
-                    value={custom.category_capacity}
-                    onChange={e =>
-                      updateCustom(
-                        "category_capacity",
-                        e.target.value
-                      )
-                    }
-                  />
+                  <div className="ms-field-pair">
+                    <label className="ms-label">
+                      Entradas disponibles actualmente
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max={custom.category_capacity}
+                      required
+                      placeholder="Ej. 800"
+                      value={custom.remaining_capacity}
+                      onChange={e =>
+                        updateCustom("remaining_capacity", e.target.value)
+                      }
+                    />
+                  </div>
 
-                  <label className="ms-label">
-                    Entradas disponibles actualmente
-                  </label>
+                  {Number(custom.category_capacity) > 0
+                    && Number(custom.remaining_capacity) >= 0
+                    && Number(custom.remaining_capacity) <= Number(custom.category_capacity) && (
+                    <div className="ms-inventory ms-inventory-wide" aria-live="polite">
+                      <div>
+                        <strong>Ocupación total de la categoría</strong>
+                        <strong>
+                          {fmt(
+                            ((Number(custom.category_capacity) - Number(custom.remaining_capacity))
+                              / Number(custom.category_capacity)) * 100,
+                            1
+                          )} %
+                        </strong>
+                      </div>
+                      <div
+                        className="ms-progress"
+                        role="progressbar"
+                        aria-label="Ocupación total de la categoría"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round(
+                          ((Number(custom.category_capacity) - Number(custom.remaining_capacity))
+                            / Number(custom.category_capacity)) * 100
+                        )}
+                      >
+                        <div style={{
+                          width: `${((Number(custom.category_capacity) - Number(custom.remaining_capacity))
+                            / Number(custom.category_capacity)) * 100}%`
+                        }} />
+                      </div>
+                      <span>
+                        {fmt(Number(custom.category_capacity) - Number(custom.remaining_capacity), 0)}
+                        {" "}vendidas de {fmt(custom.category_capacity, 0)} ·{" "}
+                        {fmt(custom.remaining_capacity, 0)} disponibles
+                      </span>
+                    </div>
+                  )}
 
-                  <input
-                    type="number"
-                    min="0"
-                    max={custom.category_capacity}
-                    required
-                    placeholder="Ej. 800"
-                    value={custom.remaining_capacity}
-                    onChange={e =>
-                      updateCustom(
-                        "remaining_capacity",
-                        e.target.value
-                      )
-                    }
-                  />
+                  <div className="ms-field-pair">
+                    <label className="ms-label">Precio de referencia del evento (€)</label>
+                    <input
+                      type="number"
+                      min="0.01"
+                      max="10000"
+                      step="0.01"
+                      required
+                      placeholder="Ej. 30,87"
+                      value={custom.reference_price ?? ""}
+                      onChange={e => updateCustom("reference_price", e.target.value)}
+                    />
+                  </div>
 
-                  <label className="ms-label">
-                    Precio de referencia del evento (€)
-                  </label>
+                  <div className="ms-field-pair">
+                    <label className="ms-label">Precio registrado (€)</label>
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      max="10000"
+                      required
+                      placeholder="Ej. 30,87"
+                      value={custom.current_price}
+                      onChange={e => updateCustom("current_price", e.target.value)}
+                    />
+                  </div>
 
-                  <input
-                    type="number"
-                    min="0.01"
-                    max="10000"
-                    step="0.01"
-                    required
-                    placeholder="Ej. 30,87"
-                    value={custom.reference_price ?? ""}
-                    onChange={e =>
-                      updateCustom(
-                        "reference_price",
-                        e.target.value
-                      )
-                    }
-                  />
+                  <div className="ms-field-pair">
+                    <label className="ms-label">
+                      Popularidad esperada
+                      <span className="ms-field-help" title="El nivel seleccionado se convierte en un índice técnico para el modelo." aria-label="Ayuda sobre popularidad">ⓘ</span>
+                    </label>
+                    <select
+                      required
+                      value={String(custom.popularity_index ?? "")}
+                      onChange={e => updateCustom("popularity_index", e.target.value)}
+                    >
+                      <option value="">Selecciona la popularidad</option>
+                      <option value="0.25">Baja</option>
+                      <option value="0.55">Media</option>
+                      <option value="0.85">Alta</option>
+                    </select>
+                  </div>
 
-                  <label className="ms-label">
-                    Precio actual (€)
-                  </label>
-
-                  <input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    max="10000"
-                    required
-                    placeholder="Ej. 30,87"
-                    value={custom.current_price}
-                    onChange={e =>
-                      updateCustom(
-                        "current_price",
-                        e.target.value
-                      )
-                    }
-                  />
-
-                  <label className="ms-label">
-                    Popularidad esperada
-                  </label>
-
-                  <select
-                    required
-                    value={String(
-                      custom.popularity_index ?? ""
-                    )}
-                    onChange={e =>
-                      updateCustom(
-                        "popularity_index",
-                        e.target.value
-                      )
-                    }
-                  >
-                    <option value="">
-                      Selecciona la popularidad
-                    </option>
-                    <option value="0.25">Baja</option>
-                    <option value="0.55">Media</option>
-                    <option value="0.85">Alta</option>
-                  </select>
-
-                  <label className="ms-label">
-                    Importancia del evento
-                  </label>
-
-                  <select
-                    required
-                    value={String(
-                      custom.event_importance ?? ""
-                    )}
-                    onChange={e =>
-                      updateCustom(
-                        "event_importance",
-                        e.target.value
-                      )
-                    }
-                  >
-                    <option value="">
-                      Selecciona la importancia
-                    </option>
-                    <option value="0.25">Baja</option>
-                    <option value="0.55">Media</option>
-                    <option value="0.85">Alta</option>
-                  </select>
-
-                  <p className="ms-muted">
-                    Baja = 0,25 · Media = 0,55 · Alta = 0,85.
-                  </p>
+                  <div className="ms-field-pair">
+                    <label className="ms-label">
+                      Importancia del evento
+                      <span className="ms-field-help" title="El nivel seleccionado se convierte en un índice técnico para el modelo." aria-label="Ayuda sobre importancia">ⓘ</span>
+                    </label>
+                    <select
+                      required
+                      value={String(custom.event_importance ?? "")}
+                      onChange={e => updateCustom("event_importance", e.target.value)}
+                    >
+                      <option value="">Selecciona la importancia</option>
+                      <option value="0.25">Baja</option>
+                      <option value="0.55">Media</option>
+                      <option value="0.85">Alta</option>
+                    </select>
+                  </div>
 
                   <button
                     type="button"
@@ -1070,8 +1286,6 @@ export default function Multisport() {
               <div className="ms-step">
 
                 <div className="ms-step-heading">
-                  <span className="ms-step-number">02</span>
-
                   <div>
                     <strong>Datos específicos</strong>
                     <small>
@@ -1161,34 +1375,44 @@ export default function Multisport() {
                       />
 
                       <label className="ms-label">
-                        Forma reciente del equipo (0–100 %)
+                        Forma reciente del equipo (%)
+                        <span className="ms-field-help" title="Indica el porcentaje de forma estimado, por ejemplo 70 %. El servicio recibe el valor normalizado 0,70.">ⓘ</span>
                       </label>
                       <input
                         required
                         type="number"
                         min="0"
-                        max="1"
-                        step="0.01"
-                        placeholder="Ej. 0,70"
-                        value={custom.recent_form_home_away ?? ""}
+                        max="100"
+                        step="0.1"
+                        placeholder="Ej. 70"
+                        value={custom.recent_form_home_away === "" || custom.recent_form_home_away == null
+                          ? ""
+                          : Number(custom.recent_form_home_away) * 100}
                         onChange={e =>
-                          updateCustom("recent_form_home_away", e.target.value)
+                          updateCustom("recent_form_home_away", e.target.value === ""
+                            ? ""
+                            : String(Number(e.target.value) / 100))
                         }
                       />
 
                       <label className="ms-label">
-                        Importancia clasificatoria (0–100 %)
+                        Importancia clasificatoria (%)
+                        <span className="ms-field-help" title="Nivel de importancia deportiva entre 0 % y 100 %. Se envía a la API como una proporción entre 0 y 1.">ⓘ</span>
                       </label>
                       <input
                         required
                         type="number"
                         min="0"
-                        max="1"
-                        step="0.01"
-                        placeholder="Ej. 0,80"
-                        value={custom.league_stakes ?? ""}
+                        max="100"
+                        step="0.1"
+                        placeholder="Ej. 80"
+                        value={custom.league_stakes === "" || custom.league_stakes == null
+                          ? ""
+                          : Number(custom.league_stakes) * 100}
                         onChange={e =>
-                          updateCustom("league_stakes", e.target.value)
+                          updateCustom("league_stakes", e.target.value === ""
+                            ? ""
+                            : String(Number(e.target.value) / 100))
                         }
                       />
 
@@ -1285,7 +1509,7 @@ export default function Multisport() {
                         type="number"
                         min="0"
                         max="100"
-                        step="1"
+                        step="0.1"
                         placeholder="Ej. 90"
                         value={
                           custom.rivalry_index === "" || custom.rivalry_index == null
@@ -1494,18 +1718,23 @@ export default function Multisport() {
                       />
 
                       <label className="ms-label">
-                        Dificultad del recorrido (0–100 %)
+                        Dificultad del recorrido (%)
+                        <span className="ms-field-help" title="Escala de 0 % (fácil) a 100 % (muy exigente). El servicio recibe el valor normalizado entre 0 y 1.">ⓘ</span>
                       </label>
                       <input
                         required
                         type="number"
                         min="0"
-                        max="1"
-                        step="0.01"
-                        placeholder="Ej. 0,50"
-                        value={custom.route_difficulty ?? ""}
+                        max="100"
+                        step="0.1"
+                        placeholder="Ej. 50"
+                        value={custom.route_difficulty === "" || custom.route_difficulty == null
+                          ? ""
+                          : Number(custom.route_difficulty) * 100}
                         onChange={e =>
-                          updateCustom("route_difficulty", e.target.value)
+                          updateCustom("route_difficulty", e.target.value === ""
+                            ? ""
+                            : String(Number(e.target.value) / 100))
                         }
                       />
 
@@ -1524,6 +1753,17 @@ export default function Multisport() {
                         <option value="0">No</option>
                       </select>
                     </>
+                  )}
+
+                  {setupStep === 2 && (
+                    <button
+                      type="button"
+                      className="ms-next-step"
+                      onClick={continueToReview}
+                    >
+                      Revisar escenario
+                      <Icon name="arrow_forward" size={18} />
+                    </button>
                   )}
 
                 </div>
@@ -1545,9 +1785,46 @@ export default function Multisport() {
             )}
 
             {(eventMode === "new" || currentSavedEvent) &&
-              setupStep === 2 && (
+              setupStep === 3 && (
 
               <>
+                <section className="ms-review-summary" aria-labelledby="ms-review-title">
+                  <h3 id="ms-review-title">Revisión final</h3>
+                  <p>Los datos comerciales y de precio siguen visibles en el resumen lateral.</p>
+                  <div className="ms-review-edit-actions">
+                    <button type="button" onClick={() => setSetupStep(1)}>
+                      <Icon name="edit" size={16} />
+                      Editar datos comerciales
+                    </button>
+                    <button type="button" onClick={() => setSetupStep(2)}>
+                      <Icon name="edit" size={16} />
+                      Editar contexto deportivo
+                    </button>
+                  </div>
+                  <div className="ms-review-context">
+                    <strong>Contexto deportivo</strong>
+                    <dl>
+                    {sportContextSummary(sport, custom).map(item => (
+                      <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>
+                    ))}
+                    </dl>
+                  </div>
+                  {pdeLimitMessage && (
+                    <div className="ms-model-availability" role="note">
+                      <p className="ms-availability-notice">{pdeLimitMessage}</p>
+                    </div>
+                  )}
+                </section>
+
+                <button
+                  type="button"
+                  className="ms-back-step"
+                  onClick={() => setSetupStep(2)}
+                >
+                  <Icon name="arrow_back" size={18} />
+                  Volver al contexto deportivo
+                </button>
+
                 <div className="ms-divider" />
 
                 <button
@@ -1574,7 +1851,7 @@ export default function Multisport() {
 
                   {loading
                     ? "Calculando..."
-                    : "Calcular precio recomendado"}
+                    : "Obtener recomendación de precio"}
                 </button>
               </>
             )}
@@ -1586,48 +1863,68 @@ export default function Multisport() {
 
             <p className="ms-muted">
               Se utilizan datos sintéticos como referencia.
-              Los eventos guardados quedan disponibles
-              en este navegador.
+              Tus eventos guardados pueden recuperarse desde el dashboard.
             </p>
           )}
         </aside>
+        )}
+
+        {!result && (
+          <aside className="ms-panel ms-live-summary" aria-label="Resumen dinámico del escenario">
+            <div className="ms-live-summary-heading">
+              <span className="material-symbols-outlined" aria-hidden="true">event_available</span>
+              <div>
+                <strong>Tu escenario</strong>
+                <small>Se actualiza con los datos introducidos</small>
+              </div>
+            </div>
+            <div className="ms-live-event">
+              <span className="material-symbols-outlined" aria-hidden="true">
+                {SPORTS.find(item => item[0] === sport)?.[2] || "sports"}
+              </span>
+              <div>
+                <strong>{eventName.trim() || currentSavedEvent?.eventName || "Nuevo evento"}</strong>
+                <small>
+                  {SPORTS.find(item => item[0] === sport)?.[1] || "Deporte pendiente"}
+                  {" · "}
+                  {activeCustomCategory ? categoryName(activeCustomCategory) : "Categoría pendiente"}
+                </small>
+              </div>
+            </div>
+            <div className="ms-live-occupancy">
+              <div
+                className="ms-occupancy-ring"
+                role="img"
+                aria-label={currentOccupancy == null
+                  ? "Ocupación total no disponible: completa el aforo y las entradas disponibles"
+                  : `Ocupación total calculada: ${fmt(currentOccupancy)} por ciento`}
+                style={currentOccupancy == null
+                  ? undefined
+                  : { background: `conic-gradient(var(--brand-action) ${currentOccupancy}%, #303b52 0)` }}
+              >
+                <span>{currentOccupancy == null ? "—" : `${fmt(currentOccupancy)} %`}</span>
+              </div>
+              <div>
+                <strong>Ocupación total de la categoría</strong>
+                <small>
+                  {custom.remaining_capacity !== "" && remainingValue >= 0 && Number.isFinite(remainingValue)
+                    ? `${fmt(remainingValue, 0)} entradas disponibles`
+                    : "Entradas disponibles: pendiente"}
+                </small>
+              </div>
+            </div>
+            <dl className="ms-live-metrics">
+              <div><dt>Días restantes</dt><dd>{days ? `${days} días` : "Pendiente"}</dd></div>
+              <div><dt>Precio registrado</dt><dd>{euro(custom.current_price)}</dd></div>
+            </dl>
+          </aside>
+        )}
 
         {/* ==================================================
             RESULTADOS DE LOS MODELOS
         ================================================== */}
 
         <section className="ms-results">
-
-          {error && (
-            <div
-              className="ms-panel ms-error"
-              role="alert"
-            >
-              <Icon
-                name="error_outline"
-                size={18}
-              />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {!result && !error && (
-            <div className="ms-panel ms-empty">
-              <Icon
-                name="monitoring"
-                size={54}
-              />
-
-              <h2>
-                Tu análisis aparecerá aquí
-              </h2>
-
-              <p>
-                Configura el evento y pulsa
-                «Calcular precio recomendado».
-              </p>
-            </div>
-          )}
 
           {soldOut && (
             <div className="ms-panel ms-status">
@@ -1648,7 +1945,7 @@ export default function Multisport() {
                 />
 
                 <Card
-                  title="Ocupación"
+                  title="Ocupación total de la categoría"
                   value="100 %"
                 />
 
@@ -1700,280 +1997,307 @@ export default function Multisport() {
 
           {ok && (
             <>
+              <section className="ms-panel ms-executive-result" aria-labelledby="ms-executive-title">
+                <header className="ms-executive-heading">
+                  <div>
+                    <div className="ms-eyebrow ms-executive-kicker">
+                      PRECIO RECOMENDADO PARA HOY
+                    </div>
+                    <h2 id="ms-executive-title">{eventName || "Evento analizado"}</h2>
+                    <p className="ms-executive-event-meta">
+                      <span>{SPORTS.find(item => item[0] === sport)?.[1] || sport}</span>
+                      <span>{categoryName(activeCustomCategory)}</span>
+                      <span>{days} días restantes</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="ms-edit-result"
+                    onClick={() => {
+                      setResult(null);
+                      setPdeResult(null);
+                      setPdeError("");
+                      setSavedFeedback(false);
+                      setSetupStep(1);
+                    }}
+                  >
+                    <Icon name="edit" size={18} />
+                    Editar evento
+                  </button>
+                </header>
 
-              {/* REFERENCIA INMEDIATA DE XGBOOST */}
-
-              <div className={`ms-panel ms-hero ms-secondary-result${
-                pdeResult?.status === "ok"
-                  ? " ms-horizon-available"
-                  : ""
-              }`}>
-
-                <div className="ms-eyebrow">
-                  REFERENCIA PARA MAÑANA · XGBOOST
-                </div>
-
-                <p>
-                  Precio recomendado para mañana{" "}
-                  {result.context.is_custom
-                    ? "(escenario personalizado)"
-                    : ""}
-                </p>
-
-                <div className="ms-big-price">
-                  {euro(optimal.price)}
-                </div>
-
-                <p>
-                  Precio observado:{" "}
-                  <strong>
-                    {euro(reference.price)}
-                  </strong>
-                </p>
-
-                <div className="ms-explanation">
-                  <Icon
-                    name="lightbulb"
-                    size={23}
-                  />
-
-                  {direction === "mantener"
-                    ? "El modelo recomienda mantener aproximadamente el precio observado."
-                    : `El modelo recomienda ${direction} el precio de ${euro(reference.price)} a ${euro(optimal.price)}. Esto produciría ${fmt(optimal.sales)} ventas estimadas durante el siguiente día comercial.`}
-                </div>
-
-                <div className="ms-gain">
-                  {result.uplift_percent == null
-                    ? "Mejora porcentual no calculable"
-                    : `${
-                        result.uplift_percent >= 0
-                          ? "+"
-                          : ""
-                      }${fmt(
-                        result.uplift_percent
-                      )} % de ingresos previstos`}
-                </div>
-
-                {result.context.is_custom && (
-                  <p className="ms-muted">
-                    Evento:{" "}
-                    <strong>
-                      {result.context.event_name}
-                    </strong>
+                {pdeLoading && (
+                  <p className="ms-result-info" role="status">
+                    Calculando la optimización para todo el período. La recomendación inmediata está disponible mientras tanto.
                   </p>
                 )}
 
-                <button
-                  type="button"
-                  className={
-                    `ms-save-event${
-                      savedFeedback
-                        ? " saved"
-                        : ""
-                    }`
-                  }
-                  onClick={saveEvent}
-                >
-                  <Icon
-                    name={
-                      savedFeedback
-                        ? "check_circle"
-                        : "save"
-                    }
-                    size={18}
-                  />
+                <div className="ms-executive-dashboard">
+                  <div className="ms-executive-decision">
+                    <div className="ms-executive-price-line">
+                      <div className="ms-registered-price">
+                        <span>Precio registrado</span>
+                        <strong>{euro(currentPrice)}</strong>
+                      </div>
+                      <span className="ms-price-arrow material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                      <div className="recommended">
+                        <span>Precio recomendado para hoy</span>
+                        <strong>{euro(executivePrice)}</strong>
+                      </div>
+                    </div>
 
-                  {savedFeedback
-                    ? "Evento guardado correctamente"
-                    : currentSavedEvent
-                      ? "Guardar nueva recomendación"
-                      : "Guardar evento y recomendación"}
-                </button>
+                    <div className={`ms-executive-adjustment ${
+                      executiveAction === "Mantener" ? "unchanged" : "directional"
+                    }`}>
+                      <strong>{executiveAction === "Mantener" ? "Mantener el precio" : `${executiveAction} el precio`}</strong>
+                      {executivePriceDifference == null
+                        ? null
+                        : <span>{executivePriceDifference > 0 ? "+" : ""}{euro(executivePriceDifference)}</span>}
+                      {executivePriceChange == null
+                        ? null
+                        : <span>{executivePriceChange > 0 ? "+" : ""}{fmt(executivePriceChange, 1)} %</span>}
+                    </div>
 
-              </div>
+                    <p className="ms-executive-horizon">
+                      {executiveUsesPde
+                        ? `Precio para aplicar hoy; los ingresos estimados consideran los ${pdeResult.horizon_days} días restantes.`
+                        : "La recomendación inmediata optimiza el siguiente día comercial, no todo el horizonte restante."}
+                    </p>
 
-              <div className={`ms-compare${
-                pdeResult?.status === "ok"
-                  ? " ms-horizon-available"
-                  : ""
-              }`}>
+                    <p className="ms-executive-justification">
+                      {executiveUsesPde && bestPdeCandidate
+                        ? `Entre ${pdeCandidates.length} precios candidatos evaluados, ${euro(bestPdeCandidate.price)} obtiene el mayor ingreso esperado del horizonte.`
+                        : "La recomendación inmediata compara los ingresos del siguiente día comercial con el precio registrado, que también fue evaluado."}
+                    </p>
 
-                <Card
-                  title="Mantener el precio"
-                  value={euro(reference.revenue)}
-                  detail={
-                    `${fmt(reference.sales)} entradas ` +
-                    `previstas a ${euro(reference.price)}`
-                  }
-                />
-
-                <Card
-                  title="Aplicar la recomendación"
-                  value={euro(optimal.revenue)}
-                  detail={
-                    `${fmt(optimal.sales)} entradas ` +
-                    `previstas a ${euro(optimal.price)}`
-                  }
-                />
-
-              </div>
-
-              {/* ============================================
-                  NUEVA SECCIÓN: XGBOOST + PDE
-              ============================================ */}
-
-              {pdeLoading && (
-                <div
-                  className="ms-panel ms-status"
-                  role="status"
-                >
-                  <Icon
-                    name="hourglass_top"
-                    size={22}
-                  />
-
-                  <p>
-                    Calculando el plan de precios para los días
-                    restantes...
-                  </p>
-                </div>
-              )}
-
-              {pdeError && !pdeLoading && (
-                <div
-                  className="ms-panel ms-status"
-                  role="status"
-                >
-                  <Icon
-                    name="info"
-                    size={22}
-                  />
-
-                  <h2>
-                    Plan para varios días no disponible
-                  </h2>
-
-                  <p>{pdeError}</p>
-
-                  <p className="ms-muted">
-                    La recomendación para mañana sigue estando
-                    disponible.
-                  </p>
-                </div>
-              )}
-
-              {pdeResult?.status === "ok" && (
-                <div className="ms-panel ms-hero ms-primary-result">
-
-                  <div className="ms-eyebrow">
-                    RECOMENDACIÓN PRINCIPAL · TODO EL PERÍODO
-                  </div>
-
-                  <h2>
-                    Precio recomendado para aplicar hoy
-                  </h2>
-
-                  <div className="ms-big-price">
-                    {euro(
-                      pdeResult.recommendation.price
+                    {currentPriceOutsideCandidateRange && (
+                      <div className="ms-candidate-note" role="note">
+                        El precio registrado ({euro(currentPrice)}) está fuera del rango evaluado
+                        ({euro(Math.min(...candidatePrices))}–{euro(Math.max(...candidatePrices))}).
+                        No puede afirmarse una mejora de ingresos frente a ese precio.
+                      </div>
+                    )}
+                    {!currentPriceOutsideCandidateRange
+                      && !currentPriceEvaluated
+                      && candidatePrices.length > 0 && (
+                      <div className="ms-candidate-note" role="note">
+                        El precio registrado no coincide con un candidato evaluado. No puede afirmarse una mejora de ingresos frente a ese precio.
+                      </div>
+                    )}
+                    {pdeError && !pdeLoading && (
+                      <div className="ms-result-warning" role="status">
+                        <strong>Optimización multiperíodo no disponible</strong>
+                        <span>{pdeError}</span>
+                      </div>
+                    )}
+                    {pdeResult && pdeResult.status !== "ok" && !pdeError && (
+                      <div className="ms-result-warning" role="status">
+                        <strong>Optimización multiperíodo no disponible</strong>
+                        <span>{pdeResult.message || "No hay una recomendación multiperíodo disponible para este escenario."}</span>
+                      </div>
                     )}
                   </div>
 
-                  <p className="ms-muted">
-                    Este precio busca maximizar los ingresos
-                    durante los{" "}
-                    {pdeResult.horizon_days} días
-                    restantes. Se volverá a calcular cuando
-                    cambien las ventas o el inventario.
-                  </p>
-
-                  <div className="ms-compare">
-
-                    <Card
-                      title="Ventas previstas mañana"
-                      value={fmt(
-                        pdeResult.recommendation
-                          .expected_sales_next_day,
-                        2
+                  <section className="ms-executive-impact" aria-label="Impacto comercial estimado">
+                    <div className="ms-impact-heading">Impacto comercial estimado</div>
+                    <div className="ms-executive-metrics">
+                      <div>
+                        <small>{executiveUsesPde
+                          ? `Ingresos estimados · horizonte de ${pdeResult.horizon_days} días`
+                          : "Ingresos estimados · siguiente día comercial"}</small>
+                        <strong>{euro(executiveRevenue)}</strong>
+                      </div>
+                      {executiveUsesPde && (
+                        <div>
+                          <small>Ingresos previstos · siguiente día comercial</small>
+                          <strong>{euro(pdeResult.recommendation.expected_revenue_next_day)}</strong>
+                        </div>
                       )}
-                      detail={
-                        "Estimación condicionada al precio recomendado"
-                      }
-                    />
+                      <div>
+                        <small>Ventas previstas · siguiente día comercial</small>
+                        <strong>{fmt(executiveSales, 1)}</strong>
+                      </div>
+                      <div>
+                        <small>Entradas disponibles</small>
+                        <strong>{fmt(custom.remaining_capacity, 0)}</strong>
+                      </div>
+                    </div>
 
-                    <Card
-                      title="Ingresos previstos mañana"
-                      value={euro(
-                        pdeResult.recommendation
-                          .expected_revenue_next_day
-                      )}
-                    />
+                    <div className="ms-executive-occupancy">
+                      <div>
+                        <span>Ocupación total de la categoría</span>
+                        <strong>{currentOccupancy == null ? "—" : `${fmt(currentOccupancy)} %`}</strong>
+                      </div>
+                      <div
+                        className="ms-occupancy-track"
+                        role="progressbar"
+                        aria-label="Ocupación total de la categoría"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={currentOccupancy == null ? 0 : Math.round(currentOccupancy)}
+                      >
+                        <span style={{ width: `${currentOccupancy ?? 0}%` }} />
+                      </div>
+                      <small>
+                        {fmt(Number(custom.category_capacity) - Number(custom.remaining_capacity), 0)}
+                        {" "}vendidas de {fmt(custom.category_capacity, 0)} entradas
+                      </small>
+                    </div>
+                  </section>
+                </div>
 
-                    <Card
-                      title="Ingresos estimados del período"
-                      value={euro(
-                        pdeResult.recommendation
-                          .expected_total_revenue
-                      )}
-                      detail={
-                        `Acumulados en ${
-                          pdeResult.horizon_days
-                        } días`
-                      }
-                    />
-
-                  </div>
-
-                  <div className="ms-explanation">
-
-                    <Icon
-                      name="psychology"
-                      size={23}
-                    />
-
-                    <span>
-                      Esta es la recomendación principal: busca
-                      maximizar los ingresos durante todo el período
-                      restante.
-                    </span>
-
-                  </div>
-
-                  <p className="ms-muted">
-                    XGBoost estima las ventas para cada precio y la
-                    optimización calcula el mejor plan para todo el
-                    período. Se utilizan datos sintéticos.
-                  </p>
-
-                                  {/* GUARDADO PRINCIPAL PDE */}
+                <div className="ms-executive-actions">
                   <button
-                  type="button"
-                  className={
-                    `ms-save-event${
-                      savedFeedback
-                        ? " saved"
-                        : ""
-                    }`
-                  }
-                  onClick={saveEvent}
-                >
-                  <Icon
-                    name={
-                      savedFeedback
-                        ? "check_circle"
-                        : "save"
-                    }
-                    size={18}
-                  />
+                    type="button"
+                    className={`ms-save-event${savedFeedback ? " saved" : ""}`}
+                    onClick={saveEvent}
+                    disabled={saving}
+                  >
+                    <Icon name={savedFeedback ? "check_circle" : "save"} size={18} />
+                    {savedFeedback
+                      ? "Recomendación guardada"
+                      : saving
+                        ? "Guardando..."
+                        : "Guardar recomendación"}
+                  </button>
+                  <button
+                    type="button"
+                    className="ms-compare-action"
+                    disabled={!selectedEventId}
+                    title={!selectedEventId ? "Guarda primero la recomendación para compararla." : undefined}
+                    onClick={() => navigate(
+                      `/validation?eventId=${encodeURIComponent(selectedEventId)}`
+                    )}
+                  >
+                    <Icon name="compare_arrows" size={18} />
+                    Comparar estrategias
+                  </button>
+                  {selectedEventId && (
+                    <Link
+                      className="ms-history-action"
+                      to="/history"
+                      state={{ selectedId: selectedEventId }}
+                    >
+                      <Icon name="history" size={18} />
+                      Consultar historial
+                    </Link>
+                  )}
+                </div>
+                <p className="ms-human-control">
+                  Estimación experimental con datos sintéticos. La decisión final de precio corresponde al responsable del evento.
+                </p>
+              </section>
 
-                  {savedFeedback
-                    ? "Evento guardado correctamente"
-                    : currentSavedEvent
-                      ? "Guardar nueva recomendación"
-                      : "Guardar evento y recomendación"}
-                </button>
+              <details className="ms-result-disclosure">
+                <summary>
+                  {pdeResult?.status === "ok"
+                    ? "Alternativa inmediata y precio registrado"
+                    : "Precio registrado evaluado por XGBoost"}
+                </summary>
+                <div className="ms-result-disclosure-content">
+                  {pdeResult?.status === "ok" ? (
+                    <section className="ms-immediate-alternative">
+                      <div className="ms-immediate-alternative-heading">
+                        <div>
+                          <div className="ms-eyebrow">ALTERNATIVA DE OPTIMIZACIÓN INMEDIATA · XGBOOST</div>
+                          <p>
+                            Optimiza exclusivamente el siguiente día comercial; no el horizonte restante de {pdeResult.horizon_days} días.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="ms-immediate-comparison">
+                        <div className="ms-immediate-comparison-heading" aria-hidden="true">
+                          <span>Evaluación XGBoost</span>
+                          <span>Precio</span>
+                          <span>Ingresos · día siguiente</span>
+                          <span>Ventas · día siguiente</span>
+                        </div>
+                        <div className="ms-immediate-comparison-row">
+                          <strong>Precio registrado</strong>
+                          <span>{euro(reference.price)}</span>
+                          <span>{euro(reference.revenue)}</span>
+                          <span>{fmt(reference.sales, 2)}</span>
+                        </div>
+                        <div className="ms-immediate-comparison-row recommended">
+                          <strong>Alternativa inmediata</strong>
+                          <span>{euro(optimal.price)}</span>
+                          <span>{euro(optimal.revenue)}</span>
+                          <span>{fmt(optimal.sales, 2)}</span>
+                        </div>
+                      </div>
+                      <p className="ms-immediate-uplift">
+                        {result.uplift_percent == null
+                          ? "Variación de ingresos frente al precio registrado: no disponible."
+                          : `Variación de ingresos frente al precio registrado evaluado: ${result.uplift_percent > 0 ? "+" : ""}${fmt(result.uplift_percent, 2)} %.`}
+                      </p>
+                    </section>
+                  ) : (
+                    <section className="ms-model-reference">
+                      <div className="ms-eyebrow">REFERENCIA EVALUADA POR XGBOOST</div>
+                      <p>
+                        La recomendación principal corresponde a XGBoost y optimiza solo el siguiente día comercial. No representa una política óptima para todo el horizonte restante.
+                      </p>
+                      <dl>
+                        <div>
+                          <dt>Precio registrado evaluado</dt>
+                          <dd>{euro(reference.price)}</dd>
+                        </div>
+                        <div>
+                          <dt>Ingresos estimados · siguiente día al precio registrado</dt>
+                          <dd>{euro(reference.revenue)}</dd>
+                        </div>
+                        <div>
+                          <dt>Ventas previstas · siguiente día al precio registrado</dt>
+                          <dd>{fmt(reference.sales, 2)}</dd>
+                        </div>
+                      </dl>
+                      <p className="ms-immediate-uplift">
+                        {result.uplift_percent == null
+                          ? "Variación frente al precio registrado: no disponible."
+                          : `Variación de ingresos frente al precio registrado evaluado: ${result.uplift_percent > 0 ? "+" : ""}${fmt(result.uplift_percent, 2)} %.`}
+                      </p>
+                    </section>
+                  )}
+                </div>
+              </details>
 
-</div>
+              {pdeResult?.status === "ok" && (
+              <details className="ms-result-disclosure">
+                <summary>Alternativas de precio evaluadas</summary>
+                <div className="ms-result-disclosure-content">
+              {pdeCandidates.length > 0 && (
+                <section className="ms-panel ms-candidate-table">
+                  <div className="ms-eyebrow">EVALUACIÓN DISPONIBLE</div>
+                  <h2>Precios candidatos evaluados</h2>
+                  <p className="ms-muted">
+                    Ingresos esperados del horizonte para cada precio incluido en la respuesta del optimizador.
+                  </p>
+                  <div className="ms-candidate-table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Precio candidato</th>
+                          <th>Ingresos esperados del período</th>
+                          <th>Evaluación</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pdeCandidates.map((candidate, index) => {
+                          const isRecommended = Math.abs(
+                            Number(candidate.price) - Number(pdeResult.recommendation.price)
+                          ) < 0.005;
+                          return (
+                            <tr key={`${candidate.price}-${index}`}>
+                              <td>{euro(candidate.price)}</td>
+                              <td>{euro(candidate.expected_total_revenue)}</td>
+                              <td>{isRecommended ? "Precio recomendado" : "Candidato"}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
               )}
 
               {/* CURVA DE VALOR DE BELLMAN */}
@@ -2019,13 +2343,13 @@ export default function Multisport() {
                           type="number"
                           domain={["dataMin", "dataMax"]}
                           tick={{ fill: "#aabce3" }}
-                          tickFormatter={v => `${fmt(v, 2)} EUR`}
+                          tickFormatter={v => `${fmt(v, 2)} €`}
                         />
                         <YAxis
                           tick={{ fill: "#aabce3" }}
-                          width={85}
+                          width={95}
                           domain={["auto", "auto"]}
-                          tickFormatter={v => fmt(v, 0)}
+                          tickFormatter={v => euro(v)}
                         />
                         <Tooltip
                           contentStyle={{
@@ -2045,6 +2369,11 @@ export default function Multisport() {
                           stroke="#51d6ab"
                           strokeDasharray="5 5"
                         />
+                        <ReferenceLine
+                          x={Number(custom.current_price)}
+                          stroke="#aab8d1"
+                          strokeDasharray="3 5"
+                        />
                         <Line
                           type="linear"
                           dataKey="expected_total_revenue"
@@ -2058,6 +2387,10 @@ export default function Multisport() {
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
+                  <div className="ms-chart-legend">
+                    <span><i className="recommended" /> Precio recomendado</span>
+                    <span><i className="current" /> Precio registrado</span>
+                  </div>
                   <p className="ms-muted">
                     Nota: el eje vertical esta ampliado para facilitar la comparacion. Las diferencias visuales no representan incrementos proporcionales respecto a cero.
                   </p>
@@ -2069,14 +2402,16 @@ export default function Multisport() {
                   </p>
                 </div>
               )}
+                </div>
+              </details>
+              )}
 
+              <details className="ms-result-disclosure">
+                <summary>Previsión de demanda</summary>
+                <div className="ms-result-disclosure-content">
               {/* DIFERENCIA DE INGRESOS INMEDIATOS */}
 
-              <div className={`ms-panel ms-difference${
-                pdeResult?.status === "ok"
-                  ? " ms-horizon-available"
-                  : ""
-              }`}>
+              <div className="ms-panel ms-difference">
 
                 <Icon
                   name="insights"
@@ -2090,8 +2425,7 @@ export default function Multisport() {
                   </strong>
 
                   <p>
-                    Diferencia de ingresos prevista
-                    durante el próximo día.
+                    Diferencia de ingresos prevista frente al precio registrado evaluado.
                   </p>
                 </div>
 
@@ -2099,11 +2433,7 @@ export default function Multisport() {
 
               {/* GRÁFICO ORIGINAL DE XGBOOST */}
 
-              <div className={`ms-panel ms-chart${
-                pdeResult?.status === "ok"
-                  ? " ms-horizon-available"
-                  : ""
-              }`}>
+              <div className="ms-panel ms-chart">
 
                 <div className="ms-chart-heading">
 
@@ -2215,7 +2545,7 @@ export default function Multisport() {
                         stroke="#78b4e8"
                         strokeDasharray="5 5"
                         label={{
-                          value: "Observado",
+                          value: "Precio registrado",
                           fill: "#78b4e8",
                           position: "insideTopLeft"
                         }}
@@ -2246,21 +2576,19 @@ export default function Multisport() {
 
                 </div>
               </div>
+                </div>
+              </details>
 
               {/* EXPLICACIÓN ORIGINAL DEL MODELO */}
 
-              <details className={`ms-panel ms-details${
-                pdeResult?.status === "ok"
-                  ? " ms-horizon-available"
-                  : ""
-              }`}>
+              <details className="ms-result-disclosure ms-methodology">
 
                 <summary>
                   <Icon
                     name="psychology"
                     size={20}
                   />
-                  ¿Cómo se ha calculado?
+                  Metodología y limitaciones
                 </summary>
 
                 <p>
@@ -2269,6 +2597,12 @@ export default function Multisport() {
                   El optimizador selecciona el precio
                   con mayores ingresos estimados.
                 </p>
+
+                {pdeResult?.status === "ok" && (
+                  <p>
+                    Para la recomendación principal, XGBoost estima las ventas de los precios candidatos y la PDE evalúa los ingresos esperados durante todo el horizonte restante, considerando la política de precios futura. La demanda se modela con supuestos experimentales y datos sintéticos.
+                  </p>
+                )}
 
                 <p>
                   Modelo utilizado:{" "}

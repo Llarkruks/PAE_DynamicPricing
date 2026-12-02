@@ -4,7 +4,8 @@ import {
   BrowserRouter,
   Navigate,
   Route,
-  Routes
+  Routes,
+  useNavigate
 } from "react-router-dom";
 
 import Sidebar from "./Sidebar";
@@ -18,9 +19,10 @@ import { loadCurrentUser, logout } from "./auth";
 
 import "./App.css";
 
-export default function App() {
+function AppContent() {
   const [user, setUser] = useState(undefined);
   const [authError, setAuthError] = useState("");
+  const navigate = useNavigate();
 
   useEffect(() => {
     loadCurrentUser()
@@ -39,42 +41,72 @@ export default function App() {
       </main>
     );
   }
-  if (!user) return <Auth onAuthenticated={setUser} initialError={authError} />;
+  if (!user) {
+    return (
+      <Auth
+        onAuthenticated={authenticatedUser => {
+          setAuthError("");
+          setUser(authenticatedUser);
+        }}
+        initialError={authError}
+      />
+    );
+  }
+
+  async function handleLogout() {
+    let logoutError = "";
+    try {
+      await logout();
+    } catch {
+      logoutError = "La sesión se cerró en este dispositivo, pero no se pudo notificar al servicio.";
+    } finally {
+      setAuthError(logoutError);
+      setUser(null);
+      navigate("/login", { replace: true });
+    }
+  }
 
   return (
+    <div className="stadium-app">
+      <Sidebar user={user} onLogout={handleLogout} />
+
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/login" element={<Navigate to="/" replace />} />
+
+        <Route
+          path="/multisport"
+          element={<Multisport />}
+        />
+
+        <Route
+          path="/simulator"
+          element={<Simulator />}
+        />
+
+        <Route
+          path="/validation"
+          element={<Validation />}
+        />
+
+        <Route
+          path="/history"
+          element={<History />}
+        />
+
+        <Route
+          path="*"
+          element={<Navigate to="/" replace />}
+        />
+      </Routes>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
     <BrowserRouter>
-      <div className="stadium-app">
-        <Sidebar user={user} onLogout={() => logout().then(() => setUser(null))} />
-
-        <Routes>
-          <Route path="/" element={<Dashboard />} />
-
-          <Route
-            path="/multisport"
-            element={<Multisport />}
-          />
-
-          <Route
-            path="/simulator"
-            element={<Simulator />}
-          />
-
-          <Route
-            path="/validation"
-            element={<Validation />}
-          />
-
-          <Route
-            path="/history"
-            element={<History />}
-          />
-
-          <Route
-            path="*"
-            element={<Navigate to="/" replace />}
-          />
-        </Routes>
-      </div>
+      <AppContent />
     </BrowserRouter>
   );
 }

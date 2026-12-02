@@ -1,11 +1,35 @@
 
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
-
 :root {
-  font-family: 'DM Sans', sans-serif;
-  color: #f1f4fb;
-  background: #0c1220;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 16px;
+  color: var(--text-primary);
+  background: var(--app-background);
   font-synthesis: none;
+  text-rendering: optimizeLegibility;
+
+  --app-background: #090e17;
+  --sidebar-background: #111827;
+  --surface-primary: #172235;
+  --surface-secondary: #223047;
+  --surface-tertiary: #29384f;
+  --border-subtle: #334155;
+  --border-strong: #475569;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-auxiliary: #cbd5e1;
+  --brand-primary: #8b5cf6;
+  --brand-action: #a78bfa;
+  --status-positive: #2dd4bf;
+  --status-info: #38bdf8;
+  --status-warning: #fbbf24;
+  --status-risk: #fb7185;
+  --strategy-fixed: #94a3b8;
+  --strategy-daily: #a78bfa;
+  --strategy-multiperiod: #2dd4bf;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --shadow-card: 0 12px 30px rgba(0, 0, 0, .18);
+  --focus-ring: #c4b5fd;
 }
 
 * {
@@ -14,6 +38,9 @@
 
 body {
   margin: 0;
+  min-width: 320px;
+  font-size: 15px;
+  line-height: 1.5;
 }
 
 button,
@@ -36,10 +63,10 @@ button:disabled {
   background:
     radial-gradient(
       ellipse at 85% 0,
-      rgba(92, 75, 166, 0.12),
+      color-mix(in srgb, var(--brand-primary) 12%, transparent),
       transparent 38%
     ),
-    #0c1220;
+    var(--app-background);
 }
 
 .app-loading {
@@ -76,6 +103,16 @@ button:disabled {
   z-index: 5;
 }
 
+.stadium-sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.nav-group {
+  display: grid;
+}
+
 .brand {
   display: flex;
   gap: 12px;
@@ -93,7 +130,7 @@ button:disabled {
 
 .brand strong {
   display: block;
-  font: 800 22px 'Manrope', sans-serif;
+  font: 800 22px 'Segoe UI', Arial, sans-serif;
   letter-spacing: -1px;
 }
 
@@ -104,23 +141,23 @@ button:disabled {
 .brand small {
   display: block;
   color: #8090ac;
-  font-size: 9px;
-  letter-spacing: 2px;
+  font-size: 11px;
+  letter-spacing: 1.2px;
   margin-top: 5px;
 }
 
 .nav-caption,
 .section-kicker,
 .eyebrow {
-  font-size: 10px;
-  letter-spacing: 2px;
+  font-size: 12px;
+  letter-spacing: 1.4px;
   font-weight: 800;
   color: #958cf0;
 }
 
 .nav-caption {
   padding: 0 17px;
-  margin-bottom: 15px;
+  margin-bottom: 10px;
   color: #65758e;
 }
 
@@ -128,19 +165,26 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 13px 15px;
   text-decoration: none;
   color: #a9b5c8;
   border: 1px solid transparent;
   border-radius: 11px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.nav-entry:hover {
+  color: #eeeaff;
+  background: #171f33;
 }
 
 .nav-entry.active {
   color: #eeeaff;
   background: #292344;
   border-color: #423c68;
+  box-shadow: inset 3px 0 var(--brand-action);
 }
 
 .nav-entry .material-symbols-outlined {
@@ -159,7 +203,7 @@ button:disabled {
   gap: 7px;
   margin-bottom: 18px;
   color: #aebfe0;
-  font-size: 10px;
+  font-size: 12px;
 }
 .sidebar-user > .material-symbols-outlined { font-size: 17px; color: #b3a3ff; }
 .sidebar-user > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -174,6 +218,15 @@ button:disabled {
   cursor: pointer;
 }
 .sidebar-user button .material-symbols-outlined { font-size: 16px; }
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
 
 /* ========================================
    CONTENIDO PRINCIPAL
@@ -1113,14 +1166,15 @@ button:disabled {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 800px) {
   .stadium-sidebar {
     position: relative;
-    width: auto;
-    padding: 12px 16px;
+    width: 100%;
+    padding: 12px 16px 10px;
     min-height: 0;
     border-right: none;
     border-bottom: 1px solid #253044;
+    gap: 10px;
   }
 
   .brand {
@@ -1135,13 +1189,44 @@ button:disabled {
     font-size: 19px;
   }
 
-  .nav-caption,
-  .sidebar-bottom {
+  .stadium-sidebar nav {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 2px 0 5px;
+    scrollbar-width: thin;
+  }
+
+  .nav-group {
+    display: flex;
+    flex: 0 0 auto;
+  }
+
+  .nav-caption {
     display: none;
   }
 
-  .stadium-sidebar nav {
-    margin-top: 10px;
+  .nav-entry {
+    padding: 9px 11px;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+
+  .sidebar-bottom {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .sidebar-user {
+    margin: 0;
+  }
+
+  .sidebar-user > span:nth-child(2) {
+    display: none;
   }
 
   .sim-main {
