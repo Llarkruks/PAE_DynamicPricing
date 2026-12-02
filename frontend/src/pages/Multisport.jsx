@@ -724,13 +724,6 @@ export default function Multisport() {
   const executiveSales = executiveUsesPde
     ? pdeResult.recommendation.expected_sales_next_day
     : optimal?.sales;
-  const bestPdeCandidate = Array.isArray(pdeResult?.price_value_curve)
-    ? pdeResult.price_value_curve.reduce((best, candidate) =>
-        !best || Number(candidate.expected_total_revenue) > Number(best.expected_total_revenue)
-          ? candidate
-          : best,
-      null)
-    : null;
   const pdeCandidates = Array.isArray(pdeResult?.price_value_curve)
     ? [...pdeResult.price_value_curve].sort(
         (a, b) => Number(a.price) - Number(b.price)
@@ -739,9 +732,6 @@ export default function Multisport() {
   const candidatePrices = pdeCandidates
     .map(candidate => Number(candidate.price))
     .filter(Number.isFinite);
-  const currentPriceEvaluated = candidatePrices.some(
-    price => Math.abs(price - currentPrice) < 0.005
-  );
   const currentPriceOutsideCandidateRange = candidatePrices.length > 0
     && (currentPrice < Math.min(...candidatePrices) - 0.005
       || currentPrice > Math.max(...candidatePrices) + 0.005);
@@ -2064,24 +2054,17 @@ export default function Multisport() {
                         : "La recomendación inmediata optimiza el siguiente día comercial, no todo el horizonte restante."}
                     </p>
 
-                    <p className="ms-executive-justification">
-                      {executiveUsesPde && bestPdeCandidate
-                        ? `Entre ${pdeCandidates.length} precios candidatos evaluados, ${euro(bestPdeCandidate.price)} obtiene el mayor ingreso esperado del horizonte.`
-                        : "La recomendación inmediata compara los ingresos del siguiente día comercial con el precio registrado, que también fue evaluado."}
-                    </p>
+                    {!executiveUsesPde && (
+                      <p className="ms-executive-justification">
+                        La recomendación inmediata compara los ingresos del siguiente día comercial con el precio registrado, que también fue evaluado.
+                      </p>
+                    )}
 
                     {currentPriceOutsideCandidateRange && (
                       <div className="ms-candidate-note" role="note">
                         El precio registrado ({euro(currentPrice)}) está fuera del rango evaluado
                         ({euro(Math.min(...candidatePrices))}–{euro(Math.max(...candidatePrices))}).
                         No puede afirmarse una mejora de ingresos frente a ese precio.
-                      </div>
-                    )}
-                    {!currentPriceOutsideCandidateRange
-                      && !currentPriceEvaluated
-                      && candidatePrices.length > 0 && (
-                      <div className="ms-candidate-note" role="note">
-                        El precio registrado no coincide con un candidato evaluado. No puede afirmarse una mejora de ingresos frente a ese precio.
                       </div>
                     )}
                     {pdeError && !pdeLoading && (
