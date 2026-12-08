@@ -1,62 +1,62 @@
 {
   "direct": {
-    "mae_entradas": 6.982,
-    "rmse_entradas": 13.848,
-    "r2": 0.7654,
+    "mae_entradas": 7.384,
+    "rmse_entradas": 14.148,
+    "r2": 0.7481,
     "por_deporte": {
       "basketball": {
-        "mae_entradas": 5.709,
-        "rmse_entradas": 9.868,
-        "r2": 0.6712
+        "mae_entradas": 6.118,
+        "rmse_entradas": 10.29,
+        "r2": 0.6412
       },
       "football": {
-        "mae_entradas": 6.016,
-        "rmse_entradas": 9.699,
-        "r2": 0.6295
+        "mae_entradas": 6.397,
+        "rmse_entradas": 9.88,
+        "r2": 0.5814
       },
       "running": {
-        "mae_entradas": 10.184,
-        "rmse_entradas": 21.561,
-        "r2": 0.7909
+        "mae_entradas": 10.533,
+        "rmse_entradas": 21.673,
+        "r2": 0.78
       },
       "tennis": {
-        "mae_entradas": 6.124,
-        "rmse_entradas": 10.816,
-        "r2": 0.7038
+        "mae_entradas": 6.588,
+        "rmse_entradas": 11.525,
+        "r2": 0.6709
       }
     }
   },
   "rate": {
-    "mae_entradas": 6.964,
-    "rmse_entradas": 13.747,
-    "r2": 0.7688,
+    "mae_entradas": 7.427,
+    "rmse_entradas": 14.0,
+    "r2": 0.7533,
     "por_deporte": {
       "basketball": {
-        "mae_entradas": 5.637,
-        "rmse_entradas": 9.669,
-        "r2": 0.6843
+        "mae_entradas": 6.101,
+        "rmse_entradas": 10.204,
+        "r2": 0.6472
       },
       "football": {
-        "mae_entradas": 6.139,
-        "rmse_entradas": 9.872,
-        "r2": 0.6162
+        "mae_entradas": 6.511,
+        "rmse_entradas": 10.068,
+        "r2": 0.5653
       },
       "running": {
-        "mae_entradas": 10.072,
-        "rmse_entradas": 21.384,
-        "r2": 0.7943
+        "mae_entradas": 10.541,
+        "rmse_entradas": 21.264,
+        "r2": 0.7882
       },
       "tennis": {
-        "mae_entradas": 6.127,
-        "rmse_entradas": 10.701,
-        "r2": 0.7101
+        "mae_entradas": 6.661,
+        "rmse_entradas": 11.487,
+        "r2": 0.673
       }
     }
   },
   "baseline_media": {
-    "mae_entradas": 12.167,
-    "rmse_entradas": 26.461,
-    "r2": 0.1434
+    "mae_entradas": 12.42,
+    "rmse_entradas": 26.246,
+    "r2": 0.133
   },
   "particion": {
     "eventos_entrenamiento": 800,

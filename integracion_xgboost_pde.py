@@ -19,11 +19,39 @@ import numpy as np
 import pandas as pd
 from scipy.stats import nbinom
 
-from predictor_xgboost import cargar_xgboost, preparar_escenarios_precio
-from multisport_model import NUMERIC, CATEGORICAL, encode_features, predict_sales
+import joblib
+
+from multisport_model import (
+    NUMERIC,
+    CATEGORICAL,
+    encode_features,
+    predict_sales
+)
+
 
 ROOT = Path(__file__).resolve().parent
-DATA = ROOT / 'dataset_multideporte_EQUIPO.csv'
+
+DATA = ROOT / "resultados_fase2" / "dataset_ampliado.csv"
+
+MODEL_PATH = ROOT / "multisport_model.joblib"
+
+
+def cargar_xgboost():
+    if not MODEL_PATH.exists():
+        raise FileNotFoundError(
+            "No se encuentra multisport_model.joblib. "
+            "Ejecuta primero: python3 multisport_model.py train"
+        )
+
+    paquete = joblib.load(MODEL_PATH)
+
+    if not {"models", "features"}.issubset(paquete):
+        raise ValueError(
+            "El modelo guardado no tiene la estructura esperada."
+        )
+
+    return paquete
+
 
 
 def cargar_estado(archivo: Path | str, evento: str, categoria: str, dias: int) -> dict:
@@ -148,42 +176,197 @@ class ResultadoIntegracion:
         }
 
 
-def calcular_probabilidades(estado: dict, dias: int, niveles_stock: np.ndarray,
-                            precios: np.ndarray, modo: str = 'rate') -> np.ndarray:
+
+def calcular_probabilidades(
+    estado: dict,
+    dias: int,
+    niveles_stock: np.ndarray,
+    precios: np.ndarray,
+    modo: str = "rate"
+) -> np.ndarray:
+
     paquete = cargar_xgboost()
-    if modo not in paquete['models']:
-        raise ValueError('Modo de XGBoost desconocido')
+
+    if modo not in paquete["models"]:
+        raise ValueError("Modo XGBoost desconocido")
+
     if dias < 1 or len(niveles_stock) < 2:
-        raise ValueError('Días/inventario fuera del rango permitido')
+        raise ValueError("Días o inventario inválidos")
+
     n_precios = len(precios)
-    tasas = np.zeros((dias+1, len(niveles_stock), n_precios), dtype=float)
-    capacidad, base = float(estado['category_capacity']), float(estado['base_price'])
-    if not (base > 0 and capacidad > 0):
-        raise ValueError('Capacidad o precio base inválidos')
+
+    tasas = np.zeros(
+        (dias + 1, len(niveles_stock), n_precios),
+        dtype=float
+    )
+
+    capacidad = float(estado["category_capacity"])
+    base = float(estado["base_price"])
+
+    if capacidad <= 0 or base <= 0:
+        raise ValueError("Capacidad o precio base inválidos")
+
     for d in range(1, dias + 1):
-        stocks = np.repeat(niveles_stock[1:], n_precios)
-        ps = np.tile(precios, len(niveles_stock) - 1)
-        df = pd.DataFrame([estado] * len(ps))
+
+        stocks = np.repeat(
+            niveles_stock[1:], n_precios
+        ).astype(float)
+
+        ps = np.tile(
+            precios, len(niveles_stock) - 1
+        ).astype(float)
+
+        df = pd.DataFrame(
+            [estado.copy() for _ in range(len(ps))]
+        )
+
+        # Asegurar la existencia de las columnas del modelo
         for col in NUMERIC:
             if col not in df.columns:
                 df[col] = np.nan
+
         for col in CATEGORICAL:
             if col not in df.columns:
-                df[col] = 'no_aplica'
-        df['days_remaining'] = d
-        df['remaining_capacity'] = stocks
-        df['cumulative_sales'] = capacidad - stocks
-        df['occupancy_rate'] = (capacidad - stocks) / capacidad
-        df = preparar_escenarios_precio(df, ps, base)
-        periodo = int(estado.get('sales_window_days', 30))
-        transcurridos = max(1, periodo-d+1)
-        df['sales_period'] = ('early' if transcurridos <= periodo/3 else
-                              'middle' if transcurridos <= 2*periodo/3 else 'late')
-        x = encode_features(df, columns=paquete['features'])
-        ventas = np.asarray(predict_sales(paquete['models'][modo], x, stocks, modo))
+                df[col] = "no_aplica"
+
+        # -----------------------------------------
+        # 1. Estado temporal e inventario
+        # -----------------------------------------
+
+        df["days_remaining"] = d
+        df["remaining_capacity"] = stocks
+
+        df["cumulative_sales"] = capacidad - stocks
+
+        df["occupancy_rate"] = (
+            capacidad - stocks
+        ) / capacidad
+
+        df["remaining_capacity_pct"] = (
+            stocks / capacidad
+        )
+
+        df["is_low_availability"] = (
+            stocks / capacidad <= 0.1
+        ).astype(int)
+
+        # Escasez coherente con el stock
+        ratios = stocks / capacidad
+
+        df["scarcity_level"] = np.select(
+            [
+                ratios <= 0.1,
+                ratios <= 0.3,
+                ratios <= 0.6
+            ],
+            ["critical", "high", "medium"],
+            default="low"
+        )
+
+        df["displayed_remaining_tickets"] = stocks
+
+        # -----------------------------------------
+        # 2. Variables económicas y de precio
+        # -----------------------------------------
+
+        df["current_price"] = ps
+        df["candidate_price"] = ps
+
+        df["price_vs_base"] = (ps - base) / base
+
+        premium = (
+            df["is_premium_experience"]
+            .fillna(0)
+            .astype(int)
+        )
+
+        tasas_gestion = np.where(
+            premium == 1, 0.035, 0.025
+        )
+
+        df["final_price_with_fees"] = np.round(
+            ps * (1 + tasas_gestion), 2
+        )
+
+        df["displayed_reference_price"] = base
+
+        # -----------------------------------------
+        # 3. Variables temporales
+        # -----------------------------------------
+
+        periodo = int(
+            estado.get("sales_window_days", 30)
+        )
+
+        transcurridos = max(
+            1, periodo - d + 1
+        )
+
+        df["sales_period"] = (
+            "early" if transcurridos <= periodo / 3
+            else "middle" if transcurridos <= 2 * periodo / 3
+            else "late"
+        )
+
+        df["is_final_week"] = int(d <= 7)
+        df["is_last_minute"] = int(d <= 2)
+
+        # En el generador ampliado, el mensaje
+        # de urgencia aparece en los últimos 5 días.
+        df["urgency_message_shown"] = (
+            (d <= 5) & (stocks > 0)
+        ).astype(int)
+
+        # -----------------------------------------
+        # 4. Variables contextuales e históricas
+        # -----------------------------------------
+
+        # Se mantienen del snapshot original:
+        # - sales_last_3_days
+        # - sales_last_7_days
+        # - sales_last_period
+        # - sales_velocity
+        # - days_since_price_change
+        # - social_media_interest
+        # - competing_events_count
+        # - weather_alert
+        #
+        # Es una aproximación: la PDE todavía
+        # no modela la evolución de estas variables.
+
+        # -----------------------------------------
+        # 5. Predicción mediante XGBoost
+        # -----------------------------------------
+
+        X = encode_features(
+            df,
+            columns=paquete["features"]
+        )
+
+        ventas = np.asarray(
+            predict_sales(
+                paquete["models"][modo],
+                X,
+                stocks,
+                modo
+            ),
+            dtype=float
+        )
+
         if not np.isfinite(ventas).all():
-            raise ValueError('Predicción no finita de XGBoost')
-        tasas[d, 1:, :] = np.clip(ventas/stocks, 0, 1).reshape(len(niveles_stock) - 1, n_precios)
+            raise ValueError(
+                "XGBoost ha generado predicciones no válidas"
+            )
+
+        tasas[d, 1:, :] = np.clip(
+            ventas / stocks,
+            0,
+            1
+        ).reshape(
+            len(niveles_stock) - 1,
+            n_precios
+        )
+
     return tasas
 
 
