@@ -1,5 +1,3 @@
-<div align="center">
-
 # 🏟️ STADIUM IQ
 
 ### Smart Stadium Pricing
@@ -8,20 +6,12 @@
 
 Plataforma académica para predecir ventas de entradas, recomendar precios y comparar estrategias tarifarias en eventos deportivos.
 
-<br>
-
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)
 ![XGBoost](https://img.shields.io/badge/ML-XGBoost-EC6B23?style=flat-square)
 ![React](https://img.shields.io/badge/Frontend-React-149ECA?style=flat-square&logo=react&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![Vite](https://img.shields.io/badge/Build-Vite-646CFF?style=flat-square&logo=vite&logoColor=white)
 ![Academic](https://img.shields.io/badge/Project-Academic-777?style=flat-square)
-
-<br>
-
-[El proyecto](#-el-proyecto) · [Funcionalidades](#️-funcionalidades) · [Metodología](#-cómo-funciona) · [Resultados](#-resultados-experimentales) · [Instalación](#-instalación-y-ejecución) · [Limitaciones](#️-limitaciones)
-
-</div>
 
 ---
 
@@ -39,46 +29,62 @@ Un precio demasiado bajo puede desaprovechar oportunidades de ingresos. Uno dema
 
 El prototipo está orientado a cuatro deportes: **fútbol, baloncesto, tenis y running**.
 
-> [!IMPORTANT]
-> **Proyecto académico Mid-Term.** Los datos de entrenamiento y las simulaciones son sintéticos. Los resultados sirven para comprobar el funcionamiento interno y estudiar escenarios hipotéticos; **no constituyen una validación con ventas reales ni garantizan incrementos de ingresos en el mercado**.
+> **IMPORTANTE:** Proyecto académico desarrollado con datos sintéticos. Los resultados permiten comprobar el funcionamiento interno del sistema y estudiar escenarios hipotéticos, pero no constituyen una validación con ventas reales ni garantizan incrementos de ingresos en el mercado.
 
 ---
 
 ## 📊 STADIUM IQ en cifras
 
-| Dataset multideporte | Modelo predictivo | Evaluación actual XGBoost + PDE |
-|:---:|:---:|:---:|
-| **1.000 eventos** | **2 modos:** Direct y Rate | **8 casos**, dos por deporte |
-| **4 deportes** | **800 / 200 eventos** train/test | **300 réplicas** por caso |
-| **60.000 observaciones** | **MAE Rate: 6,964 entradas** | **7 de 8** casos con mayor ingreso medio PDE |
+|   Dataset multideporte   |        Modelo predictivo         |             Evaluación             |
+| :----------------------: | :------------------------------: | :--------------------------------: |
+|    **1.000 eventos**     |    **2 modos:** Direct y Rate    |    **4 escenarios de demanda**     |
+|      **4 deportes**      | **800 / 200 eventos** train/test | **300 simulaciones** por escenario |
+| **60.000 observaciones** |    **99 columnas en Fase 2**     |    **3 estrategias de precios**    |
 
-La evaluación histórica **V8.2**, desarrollada en una fase anterior, se documenta por separado más adelante. Sus resultados no deben confundirse con la evaluación Monte Carlo de tres políticas. En este repositorio se conservan **sus resultados exportados**, pero no el script que los generó.
+### Actualización de diciembre de 2026 — Fase 2
+
+Durante esta fase se ha ampliado el dataset sintético y actualizado el sistema predictivo y de optimización.
+
+Las principales mejoras realizadas son:
+
+- Ampliación del diccionario conceptual hasta 159 variables.
+- Incorporación de 11 nuevas columnas al generador de datos.
+- Generación de un dataset con 60.000 observaciones y 99 columnas.
+- Comparación entre XGBoost con 113 y 124 características codificadas.
+- Reentrenamiento de XGBoost Direct y Rate.
+- Integración del nuevo predictor con la PDE.
+- Actualización del sistema Monte Carlo para evaluar cuatro escenarios de demanda.
+- Validación experimental inicial sobre un evento de fútbol.
+
+**La integración de los nuevos modelos con FastAPI y React está pendiente de completar y verificar.**
+
+Los resultados de la fase anterior se conservan como referencia histórica y se presentan por separado.
 
 ### Deportes compatibles
 
-| ⚽ Fútbol | 🏀 Baloncesto | 🎾 Tenis | 🏃 Running |
-|:---:|:---:|:---:|:---:|
+|      ⚽ Fútbol      |       🏀 Baloncesto        |      🎾 Tenis      |        🏃 Running        |
+| :-----------------: | :------------------------: | :----------------: | :----------------------: |
 | Partidos y estadios | Pabellones y competiciones | Torneos y sesiones | Carreras e inscripciones |
 
 ---
 
 ## 🖥️ Funcionalidades
 
-La plataforma ofrece las siguientes secciones desde el menú lateral:
+La plataforma original ofrece las siguientes secciones desde el menú lateral.
 
 ### 01 — Inicio
 
-Presentación del proyecto y accesos al simulador, el comparador y el historial de eventos.
+Presentación del proyecto y accesos al simulador, el comparador de estrategias y el historial de eventos.
 
 ### 02 — Simulador multideporte
 
 - Configuración del deporte, categoría y características del evento.
 - Selección de días restantes e inventario disponible.
-- Predicción de ventas de XGBoost para precios candidatos.
-- **Recomendación principal mediante XGBoost + PDE**, orientada a maximizar los ingresos esperados del horizonte restante.
+- Predicción de ventas con XGBoost para diferentes precios candidatos.
+- Recomendación principal mediante XGBoost + PDE.
 - Visualización de ventas previstas para el próximo día e ingresos esperados.
 
-> La recomendación principal de la PDE no debe confundirse con el precio de la **estrategia XGBoost inmediata**, que solo optimiza el siguiente período. Con un único día restante, ambos criterios pueden coincidir.
+La recomendación de la PDE considera todo el horizonte temporal restante. No debe confundirse con la optimización inmediata de XGBoost, que únicamente maximiza los ingresos del siguiente período.
 
 ### 03 — Historial de eventos
 
@@ -86,17 +92,23 @@ Consulta de los eventos guardados y sus configuraciones, reutilizables para ejec
 
 ### 04 — Comparador de estrategias
 
-Página de evaluación de precios mediante Monte Carlo. Permite seleccionar un evento guardado y comparar:
+Página de evaluación de precios mediante Monte Carlo.
 
-| Estrategia | Criterio |
-|---|---|
-| **Precio fijo** | Mantiene el precio de referencia. |
-| **XGBoost inmediato** | Maximiza el ingreso esperado del siguiente día. |
-| **XGBoost + PDE** | Maximiza el ingreso acumulado esperado considerando tiempo e inventario. |
+Permite comparar:
 
-Se presentan ingresos medios, ocupación, probabilidad de agotamiento y percentiles 5 y 95, además de un gráfico comparativo y una conclusión del escenario. Si las dos políticas dinámicas empatan en ingresos medios, la interfaz lo identifica sin asumir que tienen idéntico riesgo.
+| Estrategia            | Criterio                                                                 |
+| --------------------- | ------------------------------------------------------------------------ |
+| **Precio fijo**       | Mantiene el precio de referencia.                                        |
+| **XGBoost inmediato** | Maximiza el ingreso esperado del siguiente día.                          |
+| **XGBoost + PDE**     | Maximiza el ingreso acumulado esperado considerando tiempo e inventario. |
 
-El análisis de sensibilidad permite consultar demandas del **30 %, 60 %, 100 % y 130 %** respecto a la previsión de XGBoost. **Las políticas se calculan con el escenario de referencia y no se reoptimizan para cada factor de demanda.** En la interfaz, la comparación utiliza por defecto **100 réplicas** y una dispersión binomial negativa hipotética **r = 9**.
+El comparador presenta ingresos medios, ocupación, probabilidad de agotamiento y percentiles 5 y 95, además de gráficos y conclusiones.
+
+El análisis de sensibilidad utiliza escenarios del **30 %, 60 %, 100 % y 130 %** de demanda respecto a la previsión de referencia.
+
+En la interfaz anterior, la comparación utiliza por defecto 100 réplicas y una dispersión binomial negativa hipotética con parámetro `r = 9`.
+
+La versión ampliada de Monte Carlo permite realizar 300 simulaciones por escenario desde Python.
 
 ### 05 — Simulador original
 
@@ -106,155 +118,404 @@ Primer prototipo, centrado en fútbol, conservado para mostrar la evolución del
 
 ## 🧠 ¿Cómo funciona?
 
-```mermaid
-flowchart TD
-    A[Evento, categoría y estado de ventas] --> B[Preparación de variables]
-    B --> C[XGBoost: predicción de ventas]
-    P[Precios candidatos y restricciones] --> C
-    C --> D[Demanda estimada por precio]
-    D --> E[Distribución de demanda: binomial negativa]
-    E --> F[PDE: ecuación de Bellman]
-    F --> G[Política de precios recomendada]
-    D --> H[Precio fijo y XGBoost inmediato]
-    G --> I[Monte Carlo]
-    H --> I
-    I --> J[Ingresos, ocupación y riesgo]
+El sistema sigue esta arquitectura:
+
+**Datos del evento → XGBoost → Predicción de demanda → PDE → Política de precios → Monte Carlo → Evaluación de ingresos y riesgo**
+
+### 1. Dataset sintético
+
+El sistema utiliza un dataset multideporte que representa la evolución diaria de las ventas.
+
+Cada fila corresponde a:
+
+**Evento + Categoría de entrada + Día de comercialización**
+
+Se contemplan 1.000 eventos, cuatro deportes, dos categorías por evento y 30 días de comercialización.
+
+La ampliación de la Fase 2 ha permitido disponer de **60.000 observaciones con 99 columnas**.
+
+### 2. Predicción de demanda: XGBoost
+
+El sistema contempla dos enfoques:
+
+| Modo       | Qué predice                                             |
+| ---------- | ------------------------------------------------------- |
+| **Direct** | Número de entradas vendidas durante el próximo período. |
+| **Rate**   | Tasa de ventas respecto al inventario disponible.       |
+
+**Rate es el modo predeterminado** en las simulaciones de optimización.
+
+El modelo recibe información sobre el evento, el precio, los días restantes, el inventario y diferentes características temporales, económicas y deportivas.
+
+### 3. Optimización mediante PDE
+
+La Programación Dinámica Estocástica utiliza las predicciones de XGBoost para determinar el precio que maximiza los ingresos esperados acumulados.
+
+El estado principal está formado por:
+
+- Días restantes.
+- Inventario disponible.
+
+Los precios candidatos se calculan utilizando cinco multiplicadores:
+
+**0,8 · 0,9 · 1,0 · 1,1 · 1,2**
+
+Estos precios respetan los límites mínimo y máximo establecidos.
+
+La PDE utiliza la ecuación de Bellman:
+
+`V(t,s) = max E[p · min(D,s) + V(t−1, s−min(D,s))]`
+
+Donde:
+
+- `t`: días restantes.
+- `s`: inventario disponible.
+- `p`: precio candidato.
+- `D`: demanda aleatoria.
+- `V(t,s)`: ingreso acumulado esperado desde ese estado.
+
+La demanda se representa mediante una distribución binomial negativa, cuya media se estima a partir de las predicciones de XGBoost.
+
+### 4. Evaluación mediante Monte Carlo
+
+Monte Carlo permite simular diferentes evoluciones de la demanda y comparar estrategias de precios.
+
+Se utilizan números aleatorios compartidos entre las distintas estrategias para facilitar una comparación más consistente.
+
+Los escenarios contemplados son:
+
+| Escenario | Factor de demanda |
+| --------- | ----------------: |
+| Muy baja  |              0,30 |
+| Baja      |              0,60 |
+| Normal    |              1,00 |
+| Alta      |              1,30 |
+
+El parámetro de dispersión de referencia es `r = 9`, definido como hipótesis experimental y no calibrado con ventas reales.
+
+---
+
+## 🆕 Ampliación del dataset — Fase 2
+
+### Objetivo
+
+La ampliación del dataset busca incorporar información adicional que pueda mejorar la representación de la demanda y aportar mayor variedad a los escenarios de comercialización.
+
+Se ha ampliado el diccionario conceptual de 74 a 159 variables, aunque no todas se han implementado todavía.
+
+Para esta primera ampliación se seleccionaron doce variables. Una de ellas, `event_month`, ya existía en el generador, por lo que se incorporaron once columnas adicionales.
+
+### Variables incorporadas
+
+| Variable                      | Descripción                                           |
+| ----------------------------- | ----------------------------------------------------- |
+| `event_month`                 | Mes de celebración del evento.                        |
+| `event_start_hour`            | Hora de inicio del evento deportivo.                  |
+| `days_since_price_change`     | Días desde el último cambio de precio.                |
+| `final_price_with_fees`       | Precio final con tasas y gastos de gestión.           |
+| `sales_last_3_days`           | Ventas registradas durante los tres días anteriores.  |
+| `sales_last_7_days`           | Ventas registradas durante los siete días anteriores. |
+| `social_media_interest`       | Índice sintético de interés en redes sociales.        |
+| `competing_events_count`      | Número de eventos competidores.                       |
+| `weather_alert`               | Existencia de una alerta meteorológica.               |
+| `displayed_reference_price`   | Precio de referencia mostrado al comprador.           |
+| `urgency_message_shown`       | Indica si se muestra un mensaje de urgencia.          |
+| `displayed_remaining_tickets` | Número de entradas disponibles mostrado al comprador. |
+
+### Generación de las nuevas variables
+
+Las variables se generan utilizando reglas definidas previamente.
+
+Entre los factores considerados se encuentran:
+
+- Estacionalidad y horario de celebración.
+- Coste total de la entrada.
+- Interés social.
+- Competencia de otros eventos.
+- Condiciones meteorológicas.
+- Historial de ventas y cambios de precio.
+
+También se introducen variables relacionadas con el neuromarketing, como los mensajes de urgencia y la presentación del precio de referencia.
+
+Sin embargo, no se presupone que estas variables psicológicas incrementen automáticamente la demanda. Sus efectos requieren validación mediante experimentos o datos reales.
+
+### Generar un dataset de prueba
+
+```bash
+python3 ampliar_dataset.py --eventos 8 --dias 30 --salida resultados_prueba
 ```
 
-### Predicción de demanda: Direct y Rate
+Resultado:
 
-El sistema contempla dos enfoques de XGBoost:
+- 8 eventos.
+- 480 observaciones.
+- 99 columnas.
 
-| Modo | Qué predice |
-|---|---|
-| **Direct** | Número de entradas vendidas durante el próximo período. |
-| **Rate** | Tasa de ventas respecto al inventario, convertida posteriormente a entradas previstas. |
+### Generar el dataset completo
 
-**Rate es el modo predeterminado.** Ambos son modos de predicción y **no** deben confundirse con las políticas de precios del comparador.
+```bash
+python3 ampliar_dataset.py --eventos 1000 --dias 30 --salida resultados_fase2
+```
 
-### Optimización inmediata frente a PDE
+Resultado:
 
-Para cada precio candidato `p`, el optimizador inmediato valora los ingresos esperados del siguiente período:
+- 1.000 eventos.
+- 60.000 observaciones.
+- 99 columnas.
 
-\[
-R_{\mathrm{inmediato}}(p)=p\cdot\mathbb E[\min(D(p),s)]
-\]
+El dataset se guarda en:
 
-La PDE extiende la decisión al horizonte restante mediante Bellman:
+`resultados_fase2/dataset_ampliado.csv`
 
-\[
-V(t,s)=\max_{p\in P}\mathbb E\left[p\min(D_t(p),s)+V\left(t-1,s-\min(D_t(p),s)\right)\right]
-\]
-
-Donde `t` son los días restantes, `s` el inventario, `P` los precios admitidos y `D` la demanda aleatoria. La PDE evalúa probabilísticamente las transiciones del inventario; no sustituye la demanda por un único valor medio.
-
-Los precios candidatos de la PDE y del comparador se construyen alrededor del precio base mediante cinco multiplicadores: **0,8; 0,9; 1,0; 1,1 y 1,2**, sujetos a los límites mínimo y máximo. La búsqueda del simulador principal puede ser más amplia según el endpoint utilizado.
-
-Para mantener viable el cálculo, la PDE utiliza una **rejilla discretizada de inventario** e interpolación para los estados intermedios. La versión de la API de Monte Carlo para eventos personalizados limita su ejecución a **15 días restantes** y **1.000 entradas disponibles**; otras funciones del prototipo pueden tener límites diferentes.
-
-### Simulación Monte Carlo
-
-- La demanda simulada sigue una **distribución binomial negativa** cuya media se deriva de las predicciones XGBoost.
-- Se limitan las ventas al inventario disponible y se actualiza el stock después de cada período.
-- Se emplean números aleatorios compartidos entre políticas para favorecer comparaciones emparejadas.
-- El parámetro de dispersión **r = 9** es una hipótesis de referencia, **no calibrada con datos reales**.
-- Los factores de sensibilidad ajustan la demanda simulada, **no las políticas previamente calculadas**.
+El script incluye validaciones para comprobar que las ventas no superan el stock y que los registros mantienen coherencia temporal y de inventario.
 
 ---
 
 ## 📈 Resultados experimentales
 
-### 1. Rendimiento predictivo de XGBoost
+### 1. Comparación de XGBoost anterior y ampliado
 
-Resultados registrados en `multisport_model_metrics.json` para datos sintéticos, con partición por evento (800 para entrenamiento y 200 para prueba):
+Se ha realizado una comparación utilizando el mismo dataset ampliado y separando eventos completos entre entrenamiento y prueba.
 
-| Modelo | MAE (entradas) | RMSE (entradas) | R² |
-|---|---:|---:|---:|
-| XGBoost Direct | 6,982 | 13,848 | 0,7654 |
-| **XGBoost Rate** | **6,964** | **13,747** | **0,7688** |
-| Baseline (media) | 12,167 | 26,461 | 0,1434 |
+| Modelo       | Características |       MAE |       RMSE |         R² |
+| ------------ | --------------: | --------: | ---------: | ---------: |
+| Anterior     |             113 |     7,668 |     15,031 |     0,7327 |
+| **Ampliado** |         **124** | **7,546** | **14,685** | **0,7449** |
 
-Los indicadores miden ajuste a observaciones sintéticas de prueba. **No son medidas de precisión comercial real.**
+Las nuevas características han permitido reducir ligeramente el error de predicción dentro del entorno sintético.
 
-### 2. Validación actual multideporte: precio fijo, inmediato y PDE
+La comparación se ha realizado reentrenando ambos modelos sobre el mismo dataset ampliado. Por tanto, no representa una comparación directa con el archivo de modelo serializado del cuatrimestre anterior.
 
-Se seleccionaron **ocho casos**, dos por disciplina, con **diez días** de horizonte y **300 réplicas Monte Carlo por caso**. La política PDE obtuvo mayores ingresos medios que la inmediata en **siete de ocho** casos; en el restante, los ingresos medios fueron iguales.
+Ejecutar:
 
-| Deporte | Mejora media PDE frente a XGBoost inmediato |
-|---|---:|
-| ⚽ Fútbol | **+15,08 %** |
-| 🏀 Baloncesto | **+15,59 %** |
-| 🎾 Tenis | **+21,20 %** |
-| 🏃 Running | **+12,77 %** |
+```bash
+python3 comparar_xgboost.py
+```
 
-**Importante:** son medias descriptivas de **solo dos eventos seleccionados por deporte**. No representan una mejora esperada generalizable a todos los eventos de cada disciplina.
+Los resultados se guardan en:
 
-En el caso de fútbol **EV0253**, la PDE generó **3.259,09 €** de ingreso medio frente a **2.532,81 €** de XGBoost inmediato (**+28,67 %**) en la evaluación de ocho casos. Una auditoría de precios mostró que la PDE conservaba inventario inicialmente para comercializarlo a un precio superior en períodos posteriores.
+`resultados_fase2/comparacion_modelos.json`
 
-### 3. Sensibilidad de la demanda: EV0253
+### 2. Entrenamiento de XGBoost multideporte ampliado
 
-Simulaciones específicas con **500 réplicas** por escenario y parámetros de dispersión **r = 9**:
+El modelo se ha entrenado utilizando:
 
-| Demanda simulada | Ingreso XGBoost inmediato | Ingreso XGBoost + PDE | Mejora PDE |
-|---|---:|---:|---:|
-| 30 % | 1.320,34 € | 1.204,86 € | **−8,75 %** |
-| 60 % | 2.446,62 € | 2.404,25 € | **−1,73 %** |
-| 100 % | 2.524,64 € | 3.258,20 € | **+29,06 %** |
-| 130 % | 2.500,63 € | 3.285,46 € | **+31,39 %** |
+- 800 eventos para entrenamiento.
+- 200 eventos para prueba.
+- 48.000 observaciones de entrenamiento.
+- 12.000 observaciones de prueba.
 
-Cuando la demanda resulta mucho menor que el pronóstico inicial, una política que conserva entradas para venderlas más caras puede obtener **menos ingresos y menor ocupación**. Por tanto, la PDE no es necesariamente superior en cualquier escenario.
+Resultados:
 
-En otra prueba sobre EV0253 se utilizaron **r = 3, 9 y 20**. La mejora simulada de la PDE frente a la política inmediata se mantuvo cerca del 29 % en los tres supuestos. Estas pruebas modificaron **tanto la distribución usada para optimizar como la utilizada para simular**: no constituyen una prueba de error en la estimación de `r`.
+| Modelo           | MAE (entradas) | RMSE (entradas) |         R² |
+| ---------------- | -------------: | --------------: | ---------: |
+| Direct           |      **7,384** |          14,148 |     0,7481 |
+| Rate             |          7,427 |      **14,000** | **0,7533** |
+| Baseline (media) |         12,420 |          26,246 |     0,1330 |
 
-### 4. Evaluación histórica V8.2 (fase anterior)
+El modo Direct presenta un MAE ligeramente inferior, mientras que Rate obtiene un RMSE y un R² algo mejores.
 
-Una validación anterior comparó **precio fijo frente a una estrategia dinámica inmediata basada en XGBoost** sobre un experimento diferente. Sus resultados fueron:
+Se mantiene **Rate como opción predeterminada** para la integración con la PDE.
 
-- **+13,96 %** de mejora media de ingresos simulados.
-- **20 de 20** repeticiones con mejora global.
-- **24 eventos** reservados para la evaluación y **48 categorías**.
+Entrenar:
 
-Estos resultados **no corresponden** a la comparación posterior de las tres estrategias y **no deben agregarse ni interpretarse como si fueran el mismo experimento**. Los resultados históricos conservados se encuentran en `frontend/public/validation/` (`v8_2_resumen.json`, `v8_2_repeticiones.csv` y `v8_2_detalle.csv`). **El script `v8_2_validacion.py` no forma parte de esta versión del repositorio**: estos resultados pueden consultarse, pero no regenerarse aquí con un comando. La página actual del comparador se centra en la evaluación Monte Carlo del motor XGBoost + PDE.
+```bash
+python3 multisport_model.py train
+```
+
+El entrenamiento genera:
+
+- `multisport_model.joblib`
+- `multisport_model_metrics.json`
+
+### 3. Predicciones individuales
+
+También se ha comprobado el funcionamiento del predictor con diferentes eventos.
+
+| Evento | Deporte | Precio recomendado | Ventas previstas |
+| ------ | ------- | -----------------: | ---------------: |
+| EV0001 | Fútbol  |            58,24 € |             13,0 |
+| EV0003 | Tenis   |            73,05 € |             12,7 |
+
+Estas recomendaciones corresponden a una optimización inmediata de un día, no a la política completa de la PDE.
+
+Ejemplos:
+
+```bash
+python3 multisport_model.py simulate --sport football --event EV0001 --category 1 --mode rate
+```
+
+```bash
+python3 multisport_model.py simulate --sport tennis --category 1 --mode rate
+```
+
+### 4. Integración de XGBoost y PDE ampliados
+
+La nueva versión de la PDE se ha conectado con el modelo XGBoost ampliado.
+
+Se han adaptado las variables dependientes del precio, el inventario y el período de comercialización para construir escenarios coherentes.
+
+#### Prueba de tres días
+
+Evento `EV0001`, categoría general:
+
+- Inventario disponible: 109 entradas.
+- Precio recomendado: **28,24 €**.
+- Ventas previstas del siguiente día: **9,29**.
+- Ingresos acumulados esperados: **808,81 €**.
+
+#### Prueba de quince días
+
+Evento `EV0001`, categoría general:
+
+- Inventario disponible: 219 entradas.
+- Precio recomendado: **31,77 €**.
+- Ventas previstas del siguiente día: **11,13**.
+- Ingresos acumulados esperados: **5.127,49 €**.
+
+Ejecutar:
+
+```bash
+python3 integracion_xgboost_pde.py --evento EV0001 --categoria general --dia 15 --modo rate --guardar
+```
+
+La PDE utiliza el nuevo modelo predictivo y mantiene la estructura de optimización mediante Bellman.
+
+### 5. Evaluación Monte Carlo ampliada
+
+Se han realizado 300 simulaciones por escenario para el evento `EV0001`, categoría general, con quince días restantes.
+
+Se comparan las estrategias de precio fijo, XGBoost inmediato y XGBoost + PDE.
+
+#### Ingresos medios
+
+| Escenario     | Precio fijo | XGBoost inmediato |  XGBoost + PDE |
+| ------------- | ----------: | ----------------: | -------------: |
+| Demanda 30 %  |  1.342,46 € |    **1.480,13 €** |     1.478,62 € |
+| Demanda 60 %  |  2.704,92 € |    **2.904,20 €** |     2.894,15 € |
+| Demanda 100 % |  4.673,84 € |        5.039,78 € | **5.086,81 €** |
+| Demanda 130 % |  6.579,80 € |    **6.962,73 €** |     6.955,61 € |
+
+En el escenario de demanda normal:
+
+- La PDE mejora los ingresos medios un **8,84 %** frente al precio fijo.
+- La PDE mejora los ingresos medios un **0,93 %** frente a XGBoost inmediato.
+
+#### Ocupación
+
+| Estrategia        | Demanda normal | Demanda alta |
+| ----------------- | -------------: | -----------: |
+| Precio fijo       |         60,5 % |       85,1 % |
+| XGBoost inmediato |         68,9 % |       89,4 % |
+| XGBoost + PDE     |     **72,8 %** |   **93,7 %** |
+
+Estos resultados indican que, en el caso analizado, la PDE consigue una mayor ocupación media del inventario disponible.
+
+Sin embargo, no siempre genera los mayores ingresos. Su ventaja depende del escenario de demanda.
+
+Ejecutar:
+
+```bash
+python3 montecarlo_ampliado.py --evento EV0001 --categoria general --dia 15 --simulaciones 300
+```
+
+Los resultados se guardan en:
+
+`resultados_fase2/montecarlo/`
+
+Esta evaluación ampliada se ha realizado inicialmente para un evento de fútbol. Todavía no constituye una validación multideporte completa.
+
+---
+
+## 📚 Resultados de la fase anterior
+
+Los siguientes resultados corresponden al desarrollo del cuatrimestre anterior y se conservan como referencia histórica.
+
+No deben confundirse con los resultados de la ampliación actual.
+
+### 1. XGBoost multideporte anterior
+
+| Modelo         |       MAE |       RMSE |         R² |
+| -------------- | --------: | ---------: | ---------: |
+| XGBoost Direct |     6,982 |     13,848 |     0,7654 |
+| XGBoost Rate   | **6,964** | **13,747** | **0,7688** |
+| Baseline       |    12,167 |     26,461 |     0,1434 |
+
+### 2. Validación multideporte anterior
+
+Se evaluaron ocho casos, dos por disciplina deportiva, con diez días de horizonte y 300 simulaciones Monte Carlo por caso.
+
+La PDE obtuvo mayores ingresos medios que la estrategia inmediata en siete de ocho casos.
+
+| Deporte    | Mejora media PDE frente a XGBoost inmediato |
+| ---------- | ------------------------------------------: |
+| Fútbol     |                                    +15,08 % |
+| Baloncesto |                                    +15,59 % |
+| Tenis      |                                    +21,20 % |
+| Running    |                                    +12,77 % |
+
+Estos resultados son descriptivos y corresponden a eventos seleccionados. No permiten garantizar el mismo rendimiento para todos los eventos deportivos.
+
+### 3. Análisis de sensibilidad anterior: EV0253
+
+| Demanda | XGBoost inmediato | XGBoost + PDE | Mejora PDE |
+| ------- | ----------------: | ------------: | ---------: |
+| 30 %    |        1.320,34 € |    1.204,86 € |    −8,75 % |
+| 60 %    |        2.446,62 € |    2.404,25 € |    −1,73 % |
+| 100 %   |        2.524,64 € |    3.258,20 € |   +29,06 % |
+| 130 %   |        2.500,63 € |    3.285,46 € |   +31,39 % |
+
+Cuando la demanda es muy inferior a la prevista, una política que reserva entradas para venderlas posteriormente puede obtener menos ingresos.
+
+Por ello, la PDE no es necesariamente superior en todos los escenarios.
+
+### 4. Evaluación histórica V8.2
+
+Una evaluación anterior comparó precio fijo frente a una estrategia dinámica inmediata basada en XGBoost.
+
+Resultados:
+
+- Mejora media de ingresos simulados: **+13,96 %**.
+- Mejora global en 20 de 20 repeticiones.
+- 24 eventos reservados para evaluación.
+- 48 categorías de entradas.
+
+Estos resultados pertenecen a un experimento distinto y no deben agregarse a la evaluación actual de tres estrategias.
+
+Los archivos históricos se conservan en:
+
+`frontend/public/validation/`
 
 ---
 
 ## 🔬 Metodología y archivos principales
 
-| Etapa | Descripción | Archivos clave |
-|---|---|---|
-| Datos | Generación de escenarios sintéticos por evento, categoría y día | `generar_dataset.py`, `dataset_multideporte_EQUIPO.csv` |
-| Entrenamiento | XGBoost Direct/Rate y métricas de predicción | `multisport_model.py`, `multisport_model_metrics.json` |
-| Predicción | Construcción coherente de escenarios de precios | `predictor_xgboost.py` |
-| Optimización | Política de Bellman con distribución NB | `integracion_xgboost_pde.py` |
-| Simulación | Comparación de tres políticas | `simulacion_montecarlo_xgboost.py` |
-| Validación multideporte | Evaluación por disciplina y diferencias emparejadas | `validar_multideporte_stadium.py` |
-| API | Endpoints del simulador y del comparador | `api_multisport.py` |
-| Interfaz | Simulador, historial y comparador | `frontend/src/pages/` |
-
-El dataset incluye variables comunes —precio, fecha, disponibilidad, ventas históricas y contexto— y variables específicas de fútbol, baloncesto, tenis y running. Los valores de características que no corresponden a un deporte pueden permanecer ausentes.
-
-### Verificaciones implementadas
-
-Se han ejecutado tres pruebas automatizadas del sistema integrado, relativas a:
-
-1. Comportamiento del cálculo estocástico de Bellman y Monte Carlo en un caso controlado.
-2. Gestión de inventario cuando se discretiza la rejilla de estados.
-3. Coherencia de variables dependientes del precio entre escenarios candidatos.
-
-Las tres pruebas finalizaron correctamente en el entorno de desarrollo. Su ejecución no reemplaza pruebas exhaustivas de carga ni validación con transacciones reales.
+| Etapa                            | Descripción                                          | Archivos clave                     |
+| -------------------------------- | ---------------------------------------------------- | ---------------------------------- |
+| Datos originales                 | Generación de eventos y ventas sintéticas            | `generar_dataset.py`               |
+| Ampliación del dataset           | Incorporación de nuevas variables y comprobaciones   | `ampliar_dataset.py`               |
+| Comparación XGBoost              | Evaluación de características anteriores y ampliadas | `comparar_xgboost.py`              |
+| Entrenamiento multideporte       | XGBoost Direct y Rate                                | `multisport_model.py`              |
+| Predicción                       | Preparación de escenarios de precios                 | `predictor_xgboost.py`             |
+| Optimización PDE                 | Bellman y demanda binomial negativa                  | `integracion_xgboost_pde.py`       |
+| Monte Carlo original             | Comparación de estrategias                           | `simulacion_montecarlo_xgboost.py` |
+| Monte Carlo ampliado             | Evaluación de nuevos escenarios y modelos            | `montecarlo_ampliado.py`           |
+| Validación multideporte anterior | Evaluación por disciplina                            | `validar_multideporte_stadium.py`  |
+| API                              | Comunicación con la aplicación                       | `api_multisport.py`                |
+| Frontend                         | Interfaz de usuario                                  | `frontend/src/pages/`              |
 
 ---
 
-## 🛠️ Tecnologías
+## 🛠️ Tecnologías utilizadas
 
-| Capa | Herramientas |
-|---|---|
-| Machine Learning | Python, XGBoost, scikit-learn |
-| Datos y simulación | pandas, NumPy, SciPy |
-| API | FastAPI, Uvicorn |
-| Interfaz | React, Vite |
-| Gráficos | Recharts |
-| Control de versiones | Git, GitHub y Git LFS |
+| Capa                 | Herramientas                  |
+| -------------------- | ----------------------------- |
+| Machine Learning     | Python, XGBoost, scikit-learn |
+| Datos y simulación   | Pandas, NumPy, SciPy          |
+| API                  | FastAPI, Uvicorn              |
+| Frontend             | React, Vite                   |
+| Gráficos             | Recharts                      |
+| Control de versiones | Git, GitHub y Git LFS         |
 
 ---
 
@@ -262,25 +523,43 @@ Las tres pruebas finalizaron correctamente en el entorno de desarrollo. Su ejecu
 
 ### Requisitos
 
-- Python **3.10 o superior**, con versiones de dependencias compatibles.
+- Python 3.10 o superior, con versiones de dependencias compatibles.
 - Node.js y npm.
-- Git y Git LFS para gestionar los archivos grandes del repositorio.
-- Conexión a Internet durante la primera instalación (dependencias Python/npm y objetos Git LFS).
+- Git y Git LFS.
+- Conexión a Internet durante la primera instalación.
 
 ### 1. Clonar el repositorio
 
-La versión documentada corresponde a la rama `integracion-xgboost-pde-montecarlo` y al commit de referencia `ffe33de` (*Mid-Term*):
+El repositorio original se encuentra en:
 
-```powershell
+https://github.com/auroca/STADIUM-IQ-XGBoost-PDE-MonteCarlo
+
+La rama de referencia del cuatrimestre anterior es:
+
+`integracion-xgboost-pde-montecarlo`
+
+Los cambios de la Fase 2 pueden no estar presentes en el commit histórico de esa rama.
+
+```bash
 git lfs install
 git clone --branch integracion-xgboost-pde-montecarlo https://github.com/auroca/STADIUM-IQ-XGBoost-PDE-MonteCarlo.git
 cd STADIUM-IQ-XGBoost-PDE-MonteCarlo
 git lfs pull
 ```
 
-> **Git LFS es obligatorio para el simulador original**: `dataset_v2_EQUIPO_FINAL.csv` y `dataset_v2_XGBOOST_encoded_FINAL.csv` están almacenados mediante LFS. Si aparecen como ficheros de texto que comienzan por `version https://git-lfs.github.com/spec/v1`, aún no se han descargado los datos reales. El dataset multideporte y el modelo `multisport_model.joblib` se encuentran incluidos en el repositorio.
+Git LFS se utiliza para almacenar los datasets grandes del simulador original.
 
-### 2. Entorno virtual e instalación Python
+### 2. Crear el entorno virtual
+
+En macOS o Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements.txt
+```
+
+En Windows:
 
 ```powershell
 python -m venv .venv
@@ -292,66 +571,139 @@ Si PowerShell bloquea la activación:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
-.\.venv\Scripts\Activate.ps1
 ```
 
-Para ejecutar las pruebas automatizadas, instala también `pytest` si no está ya disponible:
+### 3. Dependencias adicionales
 
-```powershell
-python -m pip install pytest
+Para los scripts de entrenamiento y evaluación:
+
+```bash
+python3 -m pip install numpy pandas scikit-learn xgboost scipy joblib
 ```
 
-### 3. Dependencias frontend
+Para las pruebas automatizadas:
 
-```powershell
+```bash
+python3 -m pip install pytest
+```
+
+### 4. Dependencias del frontend
+
+```bash
 cd frontend
 npm ci
 cd ..
 ```
 
-### 4. Iniciar los servicios
+### 5. Iniciar los servicios
 
-Abre **tres terminales** en la carpeta del proyecto:
+Se necesitan tres terminales.
 
-**Terminal 1 — Backend del simulador original (puerto 8000)**
+**Terminal 1 — Backend original**
 
-```powershell
-python -m uvicorn main:app --reload --port 8000
+```bash
+python3 -m uvicorn main:app --reload --port 8000
 ```
 
-**Terminal 2 — Backend multideporte (puerto 8001)**
+**Terminal 2 — Backend multideporte**
 
-```powershell
-python -m uvicorn api_multisport:app --reload --port 8001
+```bash
+python3 -m uvicorn api_multisport:app --reload --port 8001
 ```
 
-**Terminal 3 — Frontend (Vite)**
+**Terminal 3 — Frontend**
 
-```powershell
+```bash
 cd frontend
 npm run dev
 ```
 
-Abre **http://localhost:5173/** (o la dirección que indique Vite).
+Abrir:
+
+http://localhost:5173/
 
 ### Navegación
 
-| Página | Ruta habitual |
-|---|---|
-| Inicio | `/` |
+| Página                 | Ruta          |
+| ---------------------- | ------------- |
+| Inicio                 | `/`           |
 | Simulador multideporte | `/multisport` |
-| Historial de eventos | `/history` |
-| **Comparador de estrategias** | `/validation` |
-| Simulador original | `/simulator` |
+| Historial de eventos   | `/history`    |
+| Comparador             | `/validation` |
+| Simulador original     | `/simulator`  |
 
-> La etiqueta visible del menú puede cambiar sin modificar la ruta interna. Si en tu interfaz aparece «Estrategias», conduce al mismo comparador.
+**Nota:** estos comandos corresponden a la aplicación original. La integración completa de los modelos ampliados con FastAPI y React todavía debe comprobarse.
 
 ---
 
-## 📁 Estructura del repositorio (archivos principales)
+## 🔁 Reproducir la ampliación de diciembre de 2026
+
+Todos los comandos se ejecutan desde la raíz del proyecto.
+
+### 1. Generar el dataset de prueba
+
+```bash
+python3 ampliar_dataset.py --eventos 8 --dias 30 --salida resultados_prueba
+```
+
+### 2. Generar el dataset completo
+
+```bash
+python3 ampliar_dataset.py --eventos 1000 --dias 30 --salida resultados_fase2
+```
+
+### 3. Comparar XGBoost
+
+```bash
+python3 comparar_xgboost.py
+```
+
+### 4. Entrenar el nuevo XGBoost
+
+```bash
+python3 multisport_model.py train
+```
+
+### 5. Comprobar predicciones
+
+```bash
+python3 multisport_model.py simulate --sport football --event EV0001 --category 1 --mode rate
+```
+
+### 6. Ejecutar la PDE ampliada
+
+```bash
+python3 integracion_xgboost_pde.py --evento EV0001 --categoria general --dia 15 --modo rate --guardar
+```
+
+### 7. Ejecutar Monte Carlo ampliado
+
+```bash
+python3 montecarlo_ampliado.py --evento EV0001 --categoria general --dia 15 --simulaciones 300
+```
+
+### Archivos generados
+
+```text
+resultados_fase2/
+├── dataset_ampliado.csv
+├── comparacion_modelos.json
+└── montecarlo/
+    ├── detalle_EV0001_general_d15_rate.csv
+    └── resumen_EV0001_general_d15_rate.csv
+```
+
+Es importante que `multisport_model.py` utilice `resultados_fase2/dataset_ampliado.csv` y que su lista `NUMERIC` incorpore las once columnas adicionales.
+
+Antes de reentrenar, se recomienda conservar una copia de los modelos anteriores, porque el entrenamiento sobrescribe los artefactos existentes.
+
+---
+
+## 📁 Estructura del repositorio
 
 ```text
 STADIUM-IQ-XGBoost-PDE-MonteCarlo/
+│
 ├── frontend/
 │   ├── src/
 │   │   ├── App.jsx
@@ -365,132 +717,117 @@ STADIUM-IQ-XGBoost-PDE-MonteCarlo/
 │   │       ├── Validation.css
 │   │       └── MonteCarloPanel.jsx
 │   └── public/
-│       └── validation/             # Resultados exportados V8.2
-├── api_multisport.py               # API multideporte y comparador
-├── main.py                         # API simulador original
+│       └── validation/
+│
+├── api_multisport.py
+├── main.py
+│
 ├── generar_dataset.py
+├── ampliar_dataset.py
+├── comparar_xgboost.py
+│
 ├── dataset_multideporte_EQUIPO.csv
-├── dataset_v2_EQUIPO_FINAL.csv     # Git LFS: simulador original
-├── dataset_v2_XGBOOST_encoded_FINAL.csv  # Git LFS
+├── dataset_v2_EQUIPO_FINAL.csv
+├── dataset_v2_XGBOOST_encoded_FINAL.csv
+│
 ├── multisport_model.py
 ├── multisport_model.joblib
 ├── multisport_model_metrics.json
+│
 ├── predictor_xgboost.py
 ├── integracion_xgboost_pde.py
+│
 ├── simulacion_montecarlo_xgboost.py
+├── montecarlo_ampliado.py
 ├── validar_multideporte_stadium.py
-├── train_model.py                  # Cadena histórica simulador original
-├── pricing_optimizer.py           # Cadena histórica simulador original
+│
+├── resultados_fase2/
+│
+├── train_model.py
+├── pricing_optimizer.py
+│
 ├── tests/
 │   └── test_integracion_corregida.py
+│
 ├── requirements.txt
 └── README.md
 ```
-
-Esta estructura resume los archivos principales, no la totalidad del repositorio. Algunos scripts adicionales se conservan por compatibilidad con fases anteriores.
-
----
-
-## 🔁 Reproducir los resultados
-
-Ejecuta estos comandos desde la raíz del proyecto, con el entorno virtual activado.
-
-**Entrenamiento multideporte** (puede sobrescribir artefactos existentes; no es necesario para usar los modelos ya entrenados):
-
-```powershell
-python multisport_model.py train
-```
-
-**Métricas predictivas conservadas:**
-
-Las métricas del modelo ya entrenado (MAE, RMSE y R²) se encuentran en `multisport_model_metrics.json`. **No se incluye `validate_v7.py`** en esta rama, por lo que no existe un comando independiente de validación V7 listo para ejecutar. El comando de entrenamiento anterior puede reconstruir el modelo y sus métricas, pero modifica los artefactos guardados; para reproducirlos exactamente hay que controlar la versión de dependencias, la semilla y los datos.
-
-**Pruebas del motor integrado:**
-
-```powershell
-python -m pytest tests/test_integracion_corregida.py -v
-```
-
-**Monte Carlo para un evento concreto:**
-
-```powershell
-python simulacion_montecarlo_xgboost.py `
-    --evento EV0253 `
-    --categoria general `
-    --dia 10 `
-    --modo rate `
-    --replicas 500 `
-    --forma-nb 9 `
-    --semilla 42 `
-    --factor-demanda 1.0
-```
-
-**Sensibilidad de demanda:** cambia `--factor-demanda` a `0.3`, `0.6` o `1.3`.
-
-**Evaluación multideporte con ocho casos:**
-
-```powershell
-python validar_multideporte_stadium.py `
-    --dia 10 `
-    --replicas 300 `
-    --por-deporte 2 `
-    --semilla 42
-```
-
-Los CSV de esta prueba se generan en `resultados/validacion_multideporte/`, incluidos `resumen_eventos.csv`, `resumen_deportes.csv` y `trayectorias.csv`.
-
-**Consultar la evaluación histórica V8.2:**
-
-Los ficheros históricos ya incluidos pueden examinarse en `frontend/public/validation/`. **No se incluye `v8_2_validacion.py`**, por lo que el experimento original no puede volver a ejecutarse desde esta rama. Son resultados de una fase anterior y no alimentan el comparador Monte Carlo actual.
-
-**Comprobar el código y el frontend:**
-
-```powershell
-python -m pytest tests/test_integracion_corregida.py -v
-python -m py_compile api_multisport.py integracion_xgboost_pde.py predictor_xgboost.py simulacion_montecarlo_xgboost.py
-cd frontend
-npm run build
-cd ..
-```
-
-> Para ejecutar pytest instala `pytest` como se indicó en la sección de instalación. Las pruebas cubren tres casos de integración, no una batería completa end-to-end.
-
-**Nota de reproducibilidad:** `requirements.txt` no fija versiones exactas. El proyecto se ha utilizado con Python 3.12 en Windows, pero la compatibilidad de los modelos serializados puede variar entre versiones de XGBoost/scikit-learn. Para replicar los resultados numéricos exactamente se necesita congelar el entorno y las semillas; los resultados previos no están garantizados con cualquier versión futura de paquetes.
 
 ---
 
 ## ⚠️ Limitaciones
 
-- **Datos sintéticos.** No se han utilizado ventas reales para demostrar el rendimiento comercial ni la elasticidad causal de los compradores.
-- **Simulación condicionada al predictor.** Monte Carlo utiliza demanda construida a partir de XGBoost; no es una evaluación externa independiente del modelo.
-- **Dispersión no calibrada.** La binomial negativa utiliza parámetros hipotéticos, como `r = 9`.
-- **Cobertura experimental acotada.** Ocho casos seleccionados con dos eventos por disciplina no permiten generalizar las mejoras porcentuales a todos los eventos.
-- **Estado simplificado de Bellman.** La PDE modela principalmente tiempo e inventario; no simula todos los posibles cambios futuros de las características históricas o contextuales.
-- **Política calculada con un pronóstico.** Las pruebas de sensibilidad modifican la demanda realizada sin reoptimizar diariamente la política bajo la nueva información.
-- **Objetivo económico.** El motor optimiza ingresos esperados bajo límites tarifarios. Ocupación, accesibilidad y equidad requieren supervisión y criterios de negocio adicionales; no quedan garantizados por el objetivo matemático.
-- **Sin despliegue comercial.** La aplicación funciona como prototipo local, sin conexión autónoma a un sistema de ticketing real.
+### Datos sintéticos
+
+El sistema ha sido desarrollado utilizando datos generados mediante simulación.
+
+Las métricas predictivas y los resultados económicos no representan necesariamente el comportamiento real de los consumidores.
+
+### Variables de neuromarketing
+
+Algunas variables representan elementos de presentación comercial, percepción de urgencia y anclaje del precio.
+
+Sus efectos psicológicos no han sido contrastados mediante experimentos con consumidores.
+
+### Modelo de incertidumbre
+
+La distribución binomial negativa utiliza parámetros hipotéticos, como `r = 9`, que no han sido calibrados con ventas reales.
+
+### Dependencia del predictor
+
+Monte Carlo utiliza estimaciones de demanda derivadas de XGBoost.
+
+Por ello, la evaluación permite estudiar el funcionamiento del sistema, pero no constituye una validación externa completamente independiente.
+
+### Estado simplificado de la PDE
+
+El estado de Bellman considera principalmente tiempo e inventario.
+
+Algunas variables nuevas, como `sales_last_3_days`, `sales_last_7_days` y `days_since_price_change`, permanecen fijas durante la evaluación de determinados estados futuros.
+
+Para representarlas exactamente sería necesario ampliar el estado de la PDE o desarrollar una aproximación específica.
+
+### Evaluación multideporte de la ampliación
+
+La nueva versión de Monte Carlo se ha evaluado inicialmente con un evento de fútbol.
+
+La evaluación multideporte anterior, realizada con ocho casos, corresponde a otra versión experimental y no demuestra que la nueva ampliación tenga el mismo rendimiento en las cuatro disciplinas.
+
+### Integración con el frontend
+
+Los nuevos scripts funcionan desde Python.
+
+Sin embargo, todavía no se ha verificado que `api_multisport.py` y el frontend React utilicen correctamente el modelo, la PDE y Monte Carlo ampliados.
+
+### Objetivo económico
+
+El sistema optimiza principalmente los ingresos esperados bajo restricciones de precios.
+
+La ocupación, la accesibilidad y la percepción de equidad son dimensiones importantes que requieren criterios adicionales de evaluación.
+
+### Prototipo académico
+
+La plataforma no está conectada a un sistema real de ticketing ni realiza modificaciones automáticas de precios comerciales.
 
 ---
 
 ## 🔭 Próximos pasos
 
-- Evaluar más eventos y distintas particiones de entrenamiento/prueba.
-- Contrastar y recalibrar las predicciones con datos históricos reales de venta.
-- Estimar empíricamente la incertidumbre y la sensibilidad al precio.
-- Investigar la **reoptimización periódica** de la política PDE con nuevas observaciones.
-- Analizar explícitamente objetivos combinados de ingresos, ocupación y accesibilidad.
-- Ampliar las pruebas técnicas de rendimiento y preparar un despliegue supervisado.
+1. **Integrar la Fase 2 con FastAPI:** adaptar los endpoints para utilizar el nuevo XGBoost, la PDE y Monte Carlo ampliados.
+2. **Conectar React:** comprobar que el simulador y el comparador muestran las recomendaciones actualizadas.
+3. **Validar la aplicación completa:** ejecutar pruebas desde el frontend hasta los modelos de Python.
+4. **Ampliar la evaluación multideporte:** estudiar diferentes eventos de fútbol, baloncesto, tenis y running.
+5. **Mejorar el estado de la PDE:** representar de forma más completa las variables históricas y temporales.
+6. **Incorporar datos reales:** contrastar las hipótesis de demanda y elasticidad.
+7. **Investigar el neuromarketing:** estudiar experimentalmente la percepción de precios, la urgencia y la aceptación del Dynamic Pricing.
+8. **Explorar nuevos objetivos:** combinar ingresos, ocupación y criterios de accesibilidad.
 
 ---
-
-<div align="center">
 
 ### 🏟️ STADIUM IQ
 
 **From Demand Prediction to Smarter Pricing Decisions**
 
-Proyecto académico PAE · Smart Stadium Pricing · **Mid-Term 2026–2027**
+Proyecto académico PAE · Smart Stadium Pricing · **2026–2027**
 
-*Machine Learning · Stochastic Dynamic Programming · Sports Analytics*
-
-</div>
+**Machine Learning · Stochastic Dynamic Programming · Sports Analytics**
