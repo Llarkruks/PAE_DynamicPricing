@@ -17,9 +17,8 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import GroupShuffleSplit
 from xgboost import XGBRegressor
 
-
 ROOT = Path(__file__).resolve().parent
-CSV = ROOT / "dataset_multideporte_EQUIPO.csv"
+CSV = ROOT / "resultados_fase2" / "dataset_ampliado.csv"
 ARTIFACT = ROOT / "multisport_model.joblib"
 REPORT = ROOT / "multisport_model_metrics.json"
 
@@ -40,6 +39,19 @@ NUMERIC = [
     "rivalry_index", "player_ranking", "players_confirmed",
     "race_distance_km", "elevation_gain_m", "registration_deadline_days",
     "participant_services", "route_difficulty",
+
+    # Nuevas variables: Fase 2
+    "event_start_hour",
+    "days_since_price_change",
+    "final_price_with_fees",
+    "sales_last_3_days",
+    "sales_last_7_days",
+    "social_media_interest",
+    "competing_events_count",
+    "weather_alert",
+    "displayed_reference_price",
+    "urgency_message_shown",
+    "displayed_remaining_tickets",
 ]
 
 CATEGORICAL = [
@@ -108,7 +120,12 @@ def build_model(columns, n_estimators=350):
     constraints = {
         name: -1
         for name in columns
-        if name in {"current_price", "price_vs_base"}
+        if name in {
+            "current_price",
+            "candidate_price",
+            "price_vs_base",
+            "final_price_with_fees"
+        }
     }
 
     return XGBRegressor(
@@ -282,7 +299,30 @@ def simulate(sport, event, category, mode):
     scenarios = pd.DataFrame(
         [row.to_dict()] * len(prices)
     )
+    
+    # Mantener coherentes todas las variables
+    # que dependen del precio candidato.
     scenarios["current_price"] = prices
+    scenarios["candidate_price"] = prices
+
+    base_prices = scenarios["base_price"].to_numpy(float)
+
+    scenarios["price_vs_base"] = np.divide(
+        prices - base_prices,
+        base_prices,
+        out=np.zeros_like(prices),
+        where=base_prices > 0
+    )
+
+    # Conservamos la estructura de tasas utilizada
+    # al generar el nuevo dataset.
+    premium = scenarios["is_premium_experience"].astype(bool)
+    fee_rate = np.where(premium, 0.035, 0.025)
+
+    scenarios["final_price_with_fees"] = np.round(
+        prices * (1 + fee_rate), 2
+    )
+
 
     stock = scenarios[
         "remaining_capacity"
