@@ -387,6 +387,62 @@ def update_inventory(row, stock):
             stock / capacity if capacity > 0 else 0.0
         )
 
+        # Fase 2: disponibilidad visible
+    if "displayed_remaining_tickets" in row.index:
+        row["displayed_remaining_tickets"] = stock
+
+    if "is_low_availability" in row.index:
+        row["is_low_availability"] = int(
+            stock / capacity <= 0.1
+        )
+    
+    return row
+
+
+def preparar_variables_fase2(row):
+    """
+    Prepara las variables ampliadas para un evento
+    personalizado sin historial de ventas propio.
+
+    Los valores de contexto no introducidos por el
+    usuario proceden de una plantilla sintética.
+    """
+    row = row.copy()
+
+    stock = int(row["remaining_capacity"])
+    dias = int(row["days_remaining"])
+    precio = float(row["current_price"])
+    base = float(row["base_price"])
+
+    categoria = str(row.get("ticket_category", "")).lower()
+    premium = categoria in ("premium", "vip", "premium_registration")
+    fee_rate = 0.035 if premium else 0.025
+
+    # No reutilizar ventas de un evento de referencia
+    row["sales_last_period"] = 0
+    row["sales_last_3_days"] = 0
+    row["sales_last_7_days"] = 0
+    row["sales_velocity"] = 0
+
+    # No existe historial de cambios de precio
+    row["days_since_price_change"] = 0
+
+    # Variables económicas
+    row["final_price_with_fees"] = round(
+        precio * (1 + fee_rate), 2
+    )
+    row["displayed_reference_price"] = base
+
+    # Variables de disponibilidad y urgencia
+    row["displayed_remaining_tickets"] = stock
+    row["urgency_message_shown"] = int(
+        dias <= 5 and stock > 0
+    )
+
+    # Relación respecto al precio de referencia
+    row["price_vs_base"] = precio / base - 1
+    row["discount_active"] = int(precio < base)
+
     return row
 
 
@@ -403,6 +459,21 @@ def evaluate_prices(row, model_name, prices):
     scenarios["discount_active"] = (
         prices < float(row["base_price"])
     ).astype(int)
+
+        # Fase 2: precio final con tasas
+    premium = scenarios["ticket_category"].astype(str).str.lower().isin(
+        ["premium", "vip", "premium_registration"]
+        )
+
+    fee_rate = np.where(premium, 0.035, 0.025)
+
+    scenarios["final_price_with_fees"] = np.round(
+        prices * (1 + fee_rate), 2
+    )
+
+    scenarios["displayed_reference_price"] = float(
+        row["base_price"]
+    )
 
     x = encode_features(
         scenarios,
@@ -858,6 +929,7 @@ def optimize_custom(req: CustomPrediction):
     # Evitar importar ventas de otro evento: son supuestos neutros.
     row["sales_last_period"] = 0
     row = update_inventory(row, req.remaining_capacity)
+    row = preparar_variables_fase2(row)
     if "sales_velocity" in row.index:
         row["sales_velocity"] = 0
     if "price_vs_base" in row.index:
@@ -1094,6 +1166,7 @@ def optimize_custom_pde(
     row["sales_last_period"] = 0
 
     row = update_inventory(row, req.remaining_capacity)
+    row = preparar_variables_fase2(row)
 
     if "sales_velocity" in row.index:
         row["sales_velocity"] = 0
@@ -1277,6 +1350,7 @@ def montecarlo_custom(
         row,
         req.remaining_capacity
     )
+    row = preparar_variables_fase2(row)
 
     if "sales_velocity" in row.index:
         row["sales_velocity"] = 0
@@ -1294,41 +1368,119 @@ def montecarlo_custom(
     # La misma política se evaluará bajo distintos
     # escenarios de demanda.
 
+    
+    # Resolver la PDE una sola vez y evaluar
+    # las tres políticas con Monte Carlo ampliado.
+
     try:
         resultado = resolver(
             estado=row.to_dict(),
             dias=req.days_remaining,
             stock=req.remaining_capacity,
             modo=req.model,
-            forma_nb=forma_nb
+            forma_nb=forma_nb,
         )
+
+        # La función ampliada devuelve:
+        # detalle: resultados individuales de simulación
+        # resumen: métricas agregadas por escenario y política
+        detalle, resumen = evaluar_montecarlo(
+            resultado,
+            simulaciones=replicas,
+            semilla=42,
+        )
+
+        # Nombres internos de las estrategias
+        # y nombres utilizados por MonteCarloPanel.jsx.
+        mapa_estrategias = {
+            "precio_fijo": "precio_fijo",
+            "xgboost_inmediato": "XGBoost_inmediato",
+            "xgboost_pde": "XGBoost_PDE",
+        }
+
+        # Mantener los cuatro escenarios del frontend.
+        factores = [
+            ("muy_baja", 0.3),
+            ("baja", 0.6),
+            ("normal", 1.0),
+            ("alta", 1.3),
+        ]
 
         escenarios = []
 
-        for factor in [0.3, 0.6, 1.0, 1.3]:
+        for nombre_escenario, factor in factores:
 
-            resumen, _ = simular(
-                resultado,
-                replicas=replicas,
-                semilla=42,
-                factor_demanda=factor
-            )
+            seleccion = resumen.loc[
+                resumen["escenario"] == nombre_escenario
+            ]
+
+            resultados = []
+
+            for _, registro in seleccion.iterrows():
+
+                estrategia = str(registro["estrategia"])
+
+                if estrategia not in mapa_estrategias:
+                    raise ValueError(
+                        f"Estrategia desconocida: {estrategia}"
+                    )
+
+                resultados.append({
+                    "politica": mapa_estrategias[estrategia],
+
+                    "ingresos_medios_eur": float(
+                        registro["ingresos_medios"]
+                    ),
+
+                    "desviacion_ingresos_eur": float(
+                        registro["desviacion_ingresos"]
+                    ),
+
+                    "ingresos_p05_eur": float(
+                        registro["percentil_5"]
+                    ),
+
+                    "ingresos_p95_eur": float(
+                        registro["percentil_95"]
+                    ),
+
+                    # Monte Carlo ampliado devuelve
+                    # proporciones entre 0 y 1.
+                    # React espera porcentajes.
+                    "ocupacion_media_pct": float(
+                        registro["ocupacion_media"]
+                    ) * 100.0,
+
+                    "probabilidad_agotamiento_pct": float(
+                        registro["probabilidad_agotamiento"]
+                    ) * 100.0,
+
+                    "ventas_medias": float(
+                        registro["ventas_medias"]
+                    ),
+                })
+
+            # Una fila para cada estrategia.
+            if len(resultados) != 3:
+                raise ValueError(
+                    "Monte Carlo no ha devuelto las tres "
+                    f"estrategias en el escenario {nombre_escenario}"
+                )
 
             escenarios.append({
                 "factor_demanda": factor,
                 "demanda_porcentaje": int(
-                    factor * 100
+                    round(factor * 100)
                 ),
-                "resultados": resumen.to_dict(
-                    orient="records"
-                )
+                "resultados": resultados,
             })
 
     except (ValueError, KeyError, FileNotFoundError) as error:
         raise HTTPException(
-            422,
-            f"No se pudo ejecutar Monte Carlo: {error}"
+            status_code=422,
+            detail=f"No se pudo ejecutar Monte Carlo: {error}",
         ) from error
+
 
     return {
         "status": "ok",
@@ -1341,22 +1493,99 @@ def montecarlo_custom(
         "replicas": replicas,
         "distribution": "negative_binomial",
         "forma_nb": forma_nb,
+        "version": "fase2",
+        "simulation_engine": "montecarlo_ampliado",
         "pde_recommended_price": float(
             resultado.recomendacion()[
                 "precio_recomendado_eur"
             ]
         ),
         "scenarios": escenarios,
+        
         "caveat": (
-            "Evaluación experimental con datos sintéticos. "
-            "Las simulaciones utilizan demanda condicionada "
-            "a XGBoost y no constituyen validación externa. "
-            "La dispersión de la binomial negativa no está "
-            "calibrada. Las estrategias comparadas utilizan "
-            "la misma rejilla de cinco precios dentro de "
-            "Monte Carlo, distinta de la búsqueda más amplia "
-            "del optimizador inmediato de la interfaz."
+            "Evaluación experimental sobre eventos personalizados "
+            "con datos sintéticos. Se comparan precio fijo, "
+            "XGBoost inmediato y XGBoost + PDE mediante Monte Carlo "
+            "ampliado. Las características no introducidas por el "
+            "usuario proceden de una plantilla sintética. "
+            "Las variables históricas futuras permanecen fijas "
+            "y la dispersión de la binomial negativa no se ha "
+            "calibrado con datos reales. Las tres estrategias "
+            "utilizan una misma rejilla de precios para la simulación."
         )
+
+    }
+
+
+# ==========================================
+# FASE 2: MONTE CARLO AMPLIADO
+# ==========================================
+
+from montecarlo_ampliado import evaluar_montecarlo
+
+
+class MonteCarloFase2Request(BaseModel):
+    event_id: str = Field(min_length=1)
+    ticket_category_id: str = Field(min_length=1)
+    days_remaining: int = Field(ge=1, le=15)
+    model: Literal["rate", "direct"] = "rate"
+    simulaciones: int = Field(default=100, ge=1, le=300)
+    forma_nb: float = Field(default=9.0, gt=0, le=100)
+    semilla: int = 42
+
+
+@app.post("/api/v7/phase2/montecarlo")
+def montecarlo_fase2(req: MonteCarloFase2Request):
+
+    if DATA is None or BUNDLE is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Dataset o modelo no cargado"
+        )
+
+    row = get_snapshot(
+        req.event_id,
+        req.ticket_category_id,
+        req.days_remaining
+    )
+
+    estado = row.to_dict()
+
+    if int(estado["remaining_capacity"]) <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="No quedan entradas disponibles"
+        )
+
+    if int(estado["remaining_capacity"]) > 1000:
+        raise HTTPException(
+            status_code=400,
+            detail="Esta versión admite hasta 1000 entradas"
+        )
+
+    resultado_pde = resolver(
+        estado,
+        modo=req.model,
+        forma_nb=req.forma_nb
+    )
+
+    detalle, resumen = evaluar_montecarlo(
+        resultado_pde,
+        simulaciones=req.simulaciones,
+        semilla=req.semilla
+    )
+
+    resumen = resumen.round(4)
+
+    return {
+        "version": "fase2",
+        "event_id": req.event_id,
+        "ticket_category_id": req.ticket_category_id,
+        "days_remaining": req.days_remaining,
+        "model": req.model,
+        "simulaciones_por_escenario": req.simulaciones,
+        "recomendacion_pde": resultado_pde.recomendacion(),
+        "resultados": resumen.to_dict(orient="records"),
     }
 
 

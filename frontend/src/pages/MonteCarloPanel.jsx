@@ -69,18 +69,36 @@ const labelForMetric = metric => ({
   sellout: "Probabilidad de agotamiento"
 }[metric] || "Ingresos");
 
+
 function makePayload(event) {
   const custom = event.custom || {};
 
+  const categoricalFields = [
+    "tournament_round",
+    "playoff_phase",
+    "singles_doubles",
+    "tournament_category",
+    "session_schedule",
+    "registration_tier"
+  ];
+
   const fields = Object.fromEntries(
-    Object.entries(custom).map(([key, value]) => [
-      key,
-      key === "tournament_round"
-        ? (value === "" || value == null ? null : value)
-        : (value === "" || value == null
-            ? null
-            : Number(value))
-    ])
+    Object.entries(custom).map(([key, value]) => {
+      if (value === "" || value == null) {
+        return [key, null];
+      }
+
+      if (categoricalFields.includes(key)) {
+        return [key, String(value)];
+      }
+
+      const number = Number(value);
+
+      return [
+        key,
+        Number.isFinite(number) ? number : null
+      ];
+    })
   );
 
   return {
@@ -92,6 +110,7 @@ function makePayload(event) {
     ...fields
   };
 }
+
 
 function validatePayload(payload) {
   if (!payload.sport_type || !payload.ticket_category) {
