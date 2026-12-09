@@ -31,6 +31,7 @@ def simular(resultado, replicas=500, semilla=42, factor_demanda=1.0):
     for rep in range(replicas):
         for nombre in politicas:
             stock, ingreso, vendidas = stock_inicial, 0.0, 0
+            precios_elegidos = []
             for i, d in enumerate(range(dias, 0, -1)):
                 if stock <= 0:
                     break
@@ -43,6 +44,7 @@ def simular(resultado, replicas=500, semilla=42, factor_demanda=1.0):
                     j = int(resultado.politica[d,si])
                 # El escenario de sensibilidad cambia la media latente, NO la tasa
                 # de ventas censuradas. De esta forma sigue siendo una distribución NB.
+                precios_elegidos.append(float(precios[j]))
                 mu = max(0.0, float(medias[d,si,j])*factor_demanda)
                 prob = forma_nb/(forma_nb+mu)
                 demanda = int(nbinom.ppf(uniformes[rep,i], forma_nb, prob))
@@ -54,8 +56,30 @@ def simular(resultado, replicas=500, semilla=42, factor_demanda=1.0):
                               'ingresos_eur':round(ingreso,2), 'ventas':vendidas,
                               'inventario_final':stock,
                               'ocupacion_pct':100*vendidas/stock_inicial,
-                              'agotado':int(stock==0)})
+                              'agotado':int(stock==0),
+                              'precios_elegidos': tuple(precios_elegidos),})
     trayectorias = pd.DataFrame(registros)
+
+    # DIAGNÓSTICO: COMPARAR PRECIOS REALMENTE APLICADOS
+    inmediato = trayectorias[
+        trayectorias["politica"] == "XGBoost_inmediato"
+    ].set_index("replica")
+
+    pde = trayectorias[
+        trayectorias["politica"] == "XGBoost_PDE"
+    ].set_index("replica")
+
+    diferencias = sum(
+        inmediato.loc[rep, "precios_elegidos"] !=
+        pde.loc[rep, "precios_elegidos"]
+        for rep in inmediato.index
+    )
+
+    print(
+        f"Réplicas con precios diferentes: "
+        f"{diferencias} de {replicas}"
+    )
+
     resumen=[]
     for name in politicas:
         a = trayectorias[trayectorias.politica==name]
