@@ -9,3 +9,6 @@ scikit-learn
 xgboost
 scipy
 plotly
+# Opcional: solo para optimizacion_bayesiana_xgb.py (optimización de hiperparámetros).
+# La aplicación no lo necesita.
+optuna

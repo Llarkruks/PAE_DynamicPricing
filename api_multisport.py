@@ -1384,7 +1384,13 @@ def montecarlo_custom(
         # La función ampliada devuelve:
         # detalle: resultados individuales de simulación
         # resumen: métricas agregadas por escenario y política
-        detalle, resumen = evaluar_montecarlo(
+        #
+        # MÉTODO BAYESIANO: evaluar_montecarlo_bayes() hace exactamente lo
+        # mismo que evaluar_montecarlo() (mismas 3 estrategias, mismos números
+        # aleatorios, mismos resultados) y añade una 4.ª estrategia,
+        # "pde_bayesiana": una PDE que no conoce la demanda real del escenario
+        # y la va aprendiendo con las ventas de cada día (montecarlo_ampliado_bayes.py).
+        detalle, resumen = evaluar_montecarlo_bayes(
             resultado,
             simulaciones=replicas,
             semilla=42,
@@ -1396,6 +1402,8 @@ def montecarlo_custom(
             "precio_fijo": "precio_fijo",
             "xgboost_inmediato": "XGBoost_inmediato",
             "xgboost_pde": "XGBoost_PDE",
+            # Nueva: nombre que usa MonteCarloPanel.jsx para la bayesiana.
+            "pde_bayesiana": "PDE_bayes_EC",
         }
 
         # Mantener los cuatro escenarios del frontend.
@@ -1460,10 +1468,10 @@ def montecarlo_custom(
                     ),
                 })
 
-            # Una fila para cada estrategia.
-            if len(resultados) != 3:
+            # Una fila para cada estrategia (3 de siempre + la bayesiana).
+            if len(resultados) != 4:
                 raise ValueError(
-                    "Monte Carlo no ha devuelto las tres "
+                    "Monte Carlo no ha devuelto las cuatro "
                     f"estrategias en el escenario {nombre_escenario}"
                 )
 
@@ -1522,6 +1530,9 @@ def montecarlo_custom(
 # ==========================================
 
 from montecarlo_ampliado import evaluar_montecarlo
+# Métodos bayesianos (Eric): el mismo Monte Carlo ampliado con la estrategia
+# "pde_bayesiana" añadida. Lo usa /api/v7/custom/montecarlo (más arriba).
+from montecarlo_ampliado_bayes import evaluar_montecarlo_bayes
 
 
 class MonteCarloFase2Request(BaseModel):

@@ -1,0 +1,14 @@
+{
+  "mejores_parametros": {
+    "max_depth": 7,
+    "learning_rate": 0.01075266389925116,
+    "n_estimators": 700,
+    "subsample": 0.9242740342889917,
+    "colsample_bytree": 0.7013952017535552
+  },
+  "mae_validacion_mejor": 7.313,
+  "mae_validacion_configuracion_actual": 7.3925,
+  "mae_test_mejor": 7.3323,
+  "mae_test_configuracion_actual": 7.4444,
+  "pruebas": 60
+}

@@ -32,19 +32,23 @@ const fmt = (value, decimals = 1) => value == null || value === ""
 const STRATEGIES = {
   precio_fijo: "Precio fijo",
   XGBoost_inmediato: "Recomendación inmediata",
-  XGBoost_PDE: "Optimización multiperíodo"
+  XGBoost_PDE: "Optimización multiperíodo",
+  // Método bayesiano: la PDE que aprende la demanda real día a día.
+  PDE_bayes_EC: "Multiperíodo bayesiana"
 };
 
 const STRATEGY_DETAILS = {
   precio_fijo: "Precio de referencia constante",
   XGBoost_inmediato: "XGBoost inmediato",
-  XGBoost_PDE: "XGBoost + programación dinámica estocástica"
+  XGBoost_PDE: "XGBoost + programación dinámica estocástica",
+  PDE_bayes_EC: "XGBoost + PDE que aprende la demanda real con las ventas de cada día"
 };
 
 const COLORS = {
   precio_fijo: "#8794b5",
   XGBoost_inmediato: "#a99aff",
-  XGBoost_PDE: "#65d9bb"
+  XGBoost_PDE: "#65d9bb",
+  PDE_bayes_EC: "#ffb86b"
 };
 
 const SPORTS = {

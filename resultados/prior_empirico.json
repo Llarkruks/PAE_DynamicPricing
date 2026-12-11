@@ -1,0 +1,41 @@
+{
+  "descripcion": "Gamma(alpha0, beta0) ajustada por momentos a ventas reales / ventas previstas por XGBoost en el test (por evento y categoría)",
+  "modo_xgboost": "rate",
+  "global": {
+    "alpha0": 31.972,
+    "beta0": 32.449,
+    "n": 400,
+    "media": 0.9853,
+    "desviacion": 0.1743
+  },
+  "por_deporte": {
+    "basketball": {
+      "alpha0": 40.289,
+      "beta0": 40.678,
+      "n": 108,
+      "media": 0.9904,
+      "desviacion": 0.156
+    },
+    "football": {
+      "alpha0": 24.803,
+      "beta0": 25.807,
+      "n": 90,
+      "media": 0.9611,
+      "desviacion": 0.193
+    },
+    "running": {
+      "alpha0": 28.567,
+      "beta0": 28.968,
+      "n": 98,
+      "media": 0.9862,
+      "desviacion": 0.1845
+    },
+    "tennis": {
+      "alpha0": 36.601,
+      "beta0": 36.594,
+      "n": 104,
+      "media": 1.0002,
+      "desviacion": 0.1653
+    }
+  }
+}

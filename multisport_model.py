@@ -115,7 +115,7 @@ def encode_features(df, columns=None):
     return x.astype(float)
 
 
-def build_model(columns, n_estimators=350):
+def build_model(columns, n_estimators=700):
     # El precio tiene una restricción monótona negativa.
     constraints = {
         name: -1
@@ -129,11 +129,16 @@ def build_model(columns, n_estimators=350):
     }
 
     return XGBRegressor(
+        # Hiperparámetros elegidos con optimización bayesiana (Optuna, TPE,
+        # 60 pruebas) sobre el dataset ampliado: MAE en test 7,44 -> 7,33.
+        # Valores anteriores: 350 árboles, max_depth=4, learning_rate=0.05,
+        # subsample=0.85, colsample_bytree=0.9.
+        # Ver optimizacion_bayesiana_xgb.py y resultados/optuna_mejores_parametros.json.
         n_estimators=n_estimators,
-        max_depth=4,
-        learning_rate=0.05,
-        subsample=0.85,
-        colsample_bytree=0.9,
+        max_depth=7,
+        learning_rate=0.011,
+        subsample=0.92,
+        colsample_bytree=0.70,
         objective="reg:squarederror",
         random_state=42,
         n_jobs=-1,
