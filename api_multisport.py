@@ -1002,10 +1002,10 @@ def optimize_pde(
         )
 
     # Límites iniciales para controlar el coste computacional.
-    if req.days_remaining > 15:
+    if req.days_remaining > 30:
         raise HTTPException(
             status_code=422,
-            detail="La integración experimental admite hasta 15 días."
+            detail="La integración experimental admite hasta 30 días."
         )
 
     # Recuperar evento y categoría desde la API existente.
@@ -1118,10 +1118,10 @@ def optimize_custom_pde(
     if req.remaining_capacity > req.category_capacity:
         raise HTTPException(422, "El inventario supera el aforo.")
 
-    if req.days_remaining > 15:
+    if req.days_remaining > 30:
         raise HTTPException(
             422,
-            "La PDE experimental admite hasta 15 días."
+            "La PDE experimental admite hasta 30 días."
         )
 
     if req.remaining_capacity > 100000:
@@ -1283,10 +1283,10 @@ def montecarlo_custom(
             "Las entradas disponibles superan el aforo."
         )
 
-    if req.days_remaining > 15:
+    if req.days_remaining > 30:
         raise HTTPException(
             422,
-            "Monte Carlo admite hasta 15 días en esta versión."
+            "Monte Carlo admite hasta 30 días en esta versión."
         )
 
     if req.remaining_capacity > 5000:
@@ -1538,7 +1538,7 @@ from montecarlo_ampliado_bayes import evaluar_montecarlo_bayes
 class MonteCarloFase2Request(BaseModel):
     event_id: str = Field(min_length=1)
     ticket_category_id: str = Field(min_length=1)
-    days_remaining: int = Field(ge=1, le=15)
+    days_remaining: int = Field(ge=1, le=30)
     model: Literal["rate", "direct"] = "rate"
     simulaciones: int = Field(default=100, ge=1, le=300)
     forma_nb: float = Field(default=9.0, gt=0, le=100)

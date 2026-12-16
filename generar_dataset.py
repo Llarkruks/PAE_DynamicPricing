@@ -177,7 +177,21 @@ def generate(n_events: int = 120, days: int = 30, seed: int = 42) -> pd.DataFram
 
         # Parámetros LATENTES, solo del simulador, no se exportan.
         elasticity = float(rng.uniform(.45, 2.3))
+
         intensity = float(rng.uniform(.45, 1.9))
+
+        # Hipótesis iniciales para una comercialización de 90 días.
+        # Estos factores son sintéticos y deben validarse.
+        if days >= 90:
+            factores_demanda_90d = {
+                "football": 0.80,
+                "basketball": 0.80,
+                "tennis": 0.70,
+                "running": 0.50,
+            }
+            intensity *= factores_demanda_90d[sport]
+
+        
         time_trend = float(rng.uniform(-.6, 1.1))
         event_noise = float(rng.uniform(.8, 1.25))
         if sport == 'football':
