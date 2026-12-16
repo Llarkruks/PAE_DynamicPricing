@@ -484,11 +484,11 @@ export default function Multisport() {
     setPdeError("");
 
     if (
-      payload.days_remaining > 15 ||
+      payload.days_remaining > 30 ||
       payload.remaining_capacity > 100000
     ) {
       setPdeError(
-        "La PDE experimental admite hasta 15 días y " +
+        "La PDE experimental admite hasta 30 días y " +
         "100.000 entradas disponibles. " +
         "La recomendación inmediata sigue disponible."
       );
@@ -785,8 +785,8 @@ export default function Multisport() {
   const scenarioDataReady = coreDataReady
     && requiredContextFieldCount > 0
     && sportContextSummary(sport, custom).length === requiredContextFieldCount;
-  const pdeLimitMessage = daysValue > 15
-    ? "La optimización multiperíodo no estará disponible: admite un horizonte máximo de 15 días. La recomendación inmediata seguirá disponible."
+  const pdeLimitMessage = daysValue > 30
+    ? "La optimización multiperíodo no estará disponible: admite un horizonte máximo de 30 días. La recomendación inmediata seguirá disponible."
     : remainingValue > 100000
       ? "La optimización multiperíodo no estará disponible: el límite real es de 100.000 entradas disponibles."
       : remainingValue === 0 && scenarioDataReady

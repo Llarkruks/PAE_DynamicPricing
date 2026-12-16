@@ -124,9 +124,9 @@ function validatePayload(payload) {
   if (
     !Number.isInteger(payload.days_remaining) ||
     payload.days_remaining < 1 ||
-    payload.days_remaining > 15
+    payload.days_remaining > 30
   ) {
-    return "Monte Carlo admite entre 1 y 15 días.";
+    return "Monte Carlo admite entre 1 y 30 días.";
   }
 
   if (
