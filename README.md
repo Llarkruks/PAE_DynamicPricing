@@ -44,13 +44,150 @@ El prototipo está orientado a cuatro deportes: **fútbol, baloncesto, tenis y r
 
 ---
 
+## 🆕 Actualización — diciembre de 2026: Fase 3
+
+### Dataset sintético de 90 días
+
+Se ha ampliado el horizonte de generación de datos para estudiar
+períodos de comercialización de hasta 90 días.
+
+La configuración experimental utilizada incluye:
+
+| Característica | Valor |
+| --- | --- |
+| Eventos | 1.000 |
+| Deportes | Fútbol, baloncesto, tenis y running |
+| Categorías | 2 por evento |
+| Días de comercialización | 90 |
+| Observaciones | 180.000 |
+| Columnas | 99 |
+
+Para generar el dataset calibrado:
+
+```bash
+python3 ampliar_dataset.py --eventos 1000 --dias 90 --salida resultados_fase3_calibrado
+```
+
+La calibración incorpora ajustes de intensidad de demanda para
+horizontes de 90 días. Estos ajustes buscan reducir los agotamientos
+excesivamente tempranos en el simulador.
+
+El dataset calibrado es un recurso experimental local. No sustituye
+automáticamente al dataset ni al artefacto XGBoost que utiliza la API.
+
+### Investigación del modelo XGBoost
+
+Se estudiaron configuraciones del predictor XGBoost utilizando
+divisiones independientes por evento:
+
+- 640 eventos para entrenamiento.
+- 160 eventos para validación.
+- 200 eventos reservados para prueba.
+
+Entre los experimentos realizados se encuentran la selección de
+características correlacionadas, la ampliación del historial de
+ventas, la optimización de hiperparámetros y diferentes
+configuraciones de entrenamiento de XGBoost.
+
+| Configuración experimental | R² en validación |
+| --- | ---: |
+| XGBoost Direct ampliado | 0,5925 |
+| Historial de ventas hasta 30 días | 0,6079 |
+| Historial ajustado por precio | 0,6090 |
+| XGBoost Poisson | 0,6104 |
+| Combinación de XGBoost global y específico por deporte | 0,6113 |
+
+El mejor R² observado en validación fue 0,6113. Los resultados
+corresponden a experimentos con datos sintéticos y no deben
+confundirse con las métricas históricas de la Fase 2.
+
+No se demostró que un R² de 0,70 fuese imposible; simplemente
+no se alcanzó mediante los métodos evaluados.
+
+Los modelos experimentales no sustituyen al predictor activo de
+la aplicación.
+
+### Ampliación de la PDE hasta 30 días
+
+La optimización mediante Programación Dinámica Estocástica
+admite ahora horizontes de hasta 30 días.
+
+Se actualizaron las restricciones y los mensajes correspondientes
+en FastAPI y en la interfaz React.
+
+La PDE continúa utilizando el predictor XGBoost para evaluar
+precios candidatos y calcular políticas que consideran los
+ingresos esperados de los períodos restantes.
+
+### Monte Carlo y aprendizaje bayesiano
+
+El comparador incorpora una cuarta estrategia de precios,
+desarrollada mediante el componente bayesiano:
+
+1. Precio fijo.
+2. XGBoost inmediato.
+3. XGBoost + PDE.
+4. XGBoost + PDE bayesiana.
+
+El componente bayesiano permite actualizar estimaciones de
+demanda durante la simulación a partir de las observaciones.
+
+La implementación utiliza, entre otros, los módulos:
+
+- `bayes_demanda.py`
+- `bellman_bayes.py`
+- `simulacion_bayesiana.py`
+- `montecarlo_ampliado_bayes.py`
+
+Monte Carlo y su extensión bayesiana permiten evaluar políticas
+con horizontes de hasta 30 días.
+
+### Validaciones realizadas
+
+Se realizaron las siguientes comprobaciones:
+
+- Compilación correcta de la API FastAPI.
+- Compilación correcta del frontend mediante Vite.
+- 14 pruebas automatizadas bayesianas superadas.
+- Ejecución de la PDE con 15, 16 y 30 días.
+- Ejecución de Monte Carlo clásico con esos horizontes.
+- Ejecución de Monte Carlo bayesiano con esos horizontes.
+- Prueba funcional desde React con un evento personalizado de
+  26 días y 400 entradas disponibles.
+
+En las pruebas directas de integración se utilizó un inventario
+reducido de hasta cinco entradas y tres simulaciones por estrategia,
+para comprobar primero la compatibilidad funcional.
+
+Estas comprobaciones no equivalen a una evaluación exhaustiva
+del rendimiento para inventarios grandes ni a una validación
+económica con datos reales.
+
+### Archivos principales de esta ampliación
+
+- `generar_dataset.py`: calibración para horizontes de 90 días.
+- `ampliar_dataset.py`: generación del dataset ampliado.
+- `integracion_xgboost_pde.py`: optimización multiperíodo.
+- `api_multisport.py`: endpoints de PDE y Monte Carlo.
+- `frontend/src/pages/Multisport.jsx`: simulador multideporte.
+- `frontend/src/pages/MonteCarloPanel.jsx`: comparador de estrategias.
+- `montecarlo_ampliado_bayes.py`: evaluación con estrategia bayesiana.
+
+El desarrollo de esta fase se ha publicado en la rama
+`feature/dataset-90dias`.
+
+Los scripts temporales de diagnóstico, los datasets generados y
+las copias de seguridad no forman parte de la entrega del código.
+
+---
+
 ## 📊 STADIUM IQ en cifras
 
 | Dataset multideporte      | Modelo predictivo                | Evaluación                               |
 | ------------------------- | -------------------------------- | ---------------------------------------- |
 | **1.000 eventos**         | **2 modos:** Direct y Rate       | **4 escenarios de demanda**              |
 | **4 deportes**            | **800 / 200 eventos** train/test | **Hasta 300 simulaciones** por escenario |
-| **60.000 observaciones**  | **XGBoost ampliado**             | **3 estrategias de precios**             |
+| **60.000 observaciones**  | **XGBoost ampliado**             | **4 estrategias de precios**             |
 | **99 columnas en Fase 2** | **PDE multiperíodo**             | **Monte Carlo integrado en React**       |
 
 ### Actualización de diciembre de 2026 — Fase 2
@@ -139,14 +276,14 @@ El sistema utiliza una base de datos SQLite local para gestionar los eventos y l
 
 Página de evaluación de políticas de precios mediante Monte Carlo.
 
-El comparador utiliza los eventos personalizados guardados y permite estudiar tres estrategias:
+El comparador utiliza los eventos personalizados guardados y permite estudiar cuatro estrategias:
 
 | Estrategia            | Criterio                                                                                  |
 | --------------------- | ----------------------------------------------------------------------------------------- |
 | **Precio fijo**       | Mantiene el precio de referencia del evento.                                              |
 | **XGBoost inmediato** | Selecciona el precio que maximiza los ingresos esperados del siguiente período.           |
 | **XGBoost + PDE**     | Considera los ingresos futuros y el inventario para determinar una política multiperíodo. |
-
+| **XGBoost + PDE bayesiana** | Actualiza las estimaciones de demanda durante la simulación y adapta la política de precios. |
 #### Métricas disponibles
 
 - Ingresos medios acumulados.
